@@ -55,7 +55,7 @@ beforeEach(async () => {
 afterEach(() => vi.restoreAllMocks())
 
 it('queries without downloading and restores the refreshed lists after restart', async () => {
-  expect(await statusOf('https://old.test')).toBe('unknown')
+  expect(await statusOf('https://old.test')).toBe('no-match')
   expect(feeds.fetchMetaMaskFullList).not.toHaveBeenCalled()
   await refresh()
   expect(await statusOf('https://old.test')).toBe('blocklisted')
@@ -154,7 +154,7 @@ it('retries a failed cache read without starting a download', async () => {
   storage.loadStoredState.mockRejectedValueOnce(
     new Error('temporary read failure'),
   )
-  expect(await statusOf('https://cached.test')).toBe('unknown')
+  expect(await statusOf('https://cached.test')).toBe('no-match')
   expect(await statusOf('https://cached.test')).toBe('blocklisted')
   expect(feeds.fetchMetaMaskFullList).not.toHaveBeenCalled()
 })

@@ -43,6 +43,6 @@ Import these functions from `@fluent-wallet/wallet_refetch-phishing-list/service
 
 The origin must come from the extension transport, not DApp input.
 
-Check Fluent first: a Fluent allow or block is final. Only if Fluent has no match or no cached list, consult MetaMask. Within each source, allowlist exceptions precede blocklist matches. `blocklisted` is the only warning; `allowlisted` and `no-match` are not safety guarantees. Without both sources an unmatched origin returns `unknown`, but a known match is usable. Match exact hosts and DNS-label subdomains; do not broaden paths, fuzzy rules or CIDs into domain blocks.
+Check Fluent first: a Fluent allow or block is final. Only if Fluent has no match or no cached list, consult MetaMask. Within each source, allowlist exceptions precede blocklist matches. `blocklisted` is the only warning; `allowlisted` and `no-match` are not safety guarantees. Missing lists are skipped. If no available list matches (including when neither list is loaded), or the origin is unsupported, return `no-match` and do not warn. Match exact hosts and DNS-label subdomains; do not broaden paths, fuzzy rules or CIDs into domain blocks.
 
 For a pending request, subscribe before the initial cached query, read the verdict again on changes, and explicitly trigger a due refresh. The consumer owns the request lifetime: unsubscribe on dismissal, relock, replacement or execution, and ignore any query that finishes after that request ends. Never trigger a business action from a list change.
