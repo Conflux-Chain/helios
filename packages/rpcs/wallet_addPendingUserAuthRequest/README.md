@@ -1,1 +1,3 @@
 # @fluent-wallet/wallet_add-pending-user-auth-request
+
+DApp confirmation requests carry `req.phishing` (`origin`, `status`, and the hostname/matched domain when available). This is background-generated metadata for this `authReqId`, not a DApp parameter or an approval. The transport supplies the requesting frame’s origin. The RPC engine handles unlocking first. Then check the local lists once before adding the request to the queue and opening the confirmation window. The verdict is saved with the request and is not updated when the lists change. This performs no downloads and does not change the unlock, approval or rejection flows.
