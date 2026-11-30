@@ -60,7 +60,7 @@ function parseOriginHostname(origin) {
 
 export function getOriginVerdict(origin, {fluent, metaMask}) {
   const hostname = parseOriginHostname(origin)
-  if (!hostname) return {status: 'unknown'}
+  if (!hostname) return {status: 'no-match'}
   const candidates = getDomainCandidates(hostname)
 
   function match(lists) {
@@ -78,7 +78,5 @@ export function getOriginVerdict(origin, {fluent, metaMask}) {
   if (fluentMatch) return fluentMatch
   const metaMaskMatch = match(metaMask)
   if (metaMaskMatch) return metaMaskMatch
-  return fluent && metaMask
-    ? {status: 'no-match', hostname}
-    : {status: 'unknown'}
+  return {status: 'no-match', hostname}
 }

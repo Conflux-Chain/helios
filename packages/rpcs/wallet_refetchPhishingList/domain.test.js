@@ -59,8 +59,15 @@ describe('Source policy', () => {
     expect(blockLookup).not.toHaveBeenCalled()
   })
 
+  it('returns no-match when neither source is loaded', () => {
+    expect(getOriginVerdict('https://other.test', {})).toEqual({
+      status: 'no-match',
+      hostname: 'other.test',
+    })
+  })
+
   it.each(['fluent', 'metaMask'])(
-    'uses known matches but returns unknown for misses with only %s loaded',
+    'uses known matches and returns no-match for misses with only %s loaded',
     source => {
       const lists = createDomainSets({
         allowlist: [],
@@ -70,7 +77,7 @@ describe('Source policy', () => {
         getOriginVerdict('https://blocked.test', {[source]: lists}).status,
       ).toBe('blocklisted')
       expect(getOriginVerdict('https://other.test', {[source]: lists})).toEqual(
-        {status: 'unknown'},
+        {status: 'no-match', hostname: 'other.test'},
       )
     },
   )
@@ -156,7 +163,7 @@ describe('Domain rules', () => {
     'chrome-extension://id/page',
     'about:blank',
     'data:text/plain,example',
-  ])('returns unknown for unsupported input %s', input => {
-    expect(checkFluentList(input, domainLists)).toEqual({status: 'unknown'})
+  ])('returns no-match for unsupported input %s', input => {
+    expect(checkFluentList(input, domainLists)).toEqual({status: 'no-match'})
   })
 })
