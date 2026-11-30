@@ -2,6 +2,7 @@ releases:
   "@fluent-wallet/bundler-client": patch
   "@fluent-wallet/contract-abis": patch
   "@fluent-wallet/contract-method-name": patch
+  "@fluent-wallet/debug_trace-call": patch
   "@fluent-wallet/eip-5792": patch
   "@fluent-wallet/user-operation": patch
   "@fluent-wallet/wallet_enrich-conflux-tx": patch
