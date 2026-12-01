@@ -1,5 +1,6 @@
 import {dbid, map, mapp, or, string} from '@fluent-wallet/spec'
 import {chan} from '@fluent-wallet/csp'
+import {checkCachedOrigin} from '@fluent-wallet/wallet_refetch-phishing-list/service.js'
 
 export const NAME = 'wallet_addPendingUserAuthRequest'
 
@@ -73,6 +74,13 @@ export const main = async args => {
   if (siteId && !site) throw InvalidParams(`Invalid site id ${siteId}`)
   if (appId && !app) throw InvalidParams(`Invalid app id ${appId}`)
 
+  let phishing
+  if (args._inpage && args._origin) {
+    const verdict = await checkCachedOrigin(args._origin)
+    phishing = {origin: args._origin, ...verdict}
+  }
+
+  // Don't use await between this duplicate check and saving a new request.
   const duplicateRequest = getDupAuthReq(args)
   if (duplicateRequest) {
     if (bundleId !== undefined) {
@@ -88,6 +96,7 @@ export const main = async args => {
     method,
     params,
     ...(bundleId !== undefined ? {bundleId} : {}),
+    ...(phishing !== undefined ? {phishing} : {}),
   }
 
   const {

@@ -1,5 +1,14 @@
 const zh = {
   translation: {
+    // - phishing protection
+    phishingReviewAlert: '查看风险提示',
+    phishingWarningTitle: '可疑的网站请求',
+    phishingWarningContent: '此网站疑似钓鱼网站，继续操作可能危及你的资产。',
+    phishingRequestWarning: '本次请求可能存在风险，请核对。',
+    phishingSiteWarning: '此网站存在钓鱼风险。',
+    phishingKnownRisk: '我已了解风险',
+    phishingContinueAnyway: '仍要继续',
+
     // - common
     cancel: '取消',
     simulate: '模拟',
@@ -299,7 +308,7 @@ const zh = {
     siweWarningKnownRisk: '我已了解风险并仍然继续。',
     siweWarningAccountTitle: '错误的账户',
     siweWarningAccount: '网站请求您使用其他账户登录。',
-    siweAlert: '登录可能存在潜在风险，请仔细检查。',
+    siweAlert: '登录可能存在潜在风险，请检查。',
     siweModalConfirmBtn: '我已了解',
     signTypeMessage: '签署类型信息',
     message: '信息',
