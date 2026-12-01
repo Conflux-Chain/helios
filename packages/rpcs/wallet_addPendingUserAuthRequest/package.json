@@ -6,6 +6,7 @@
   "dependencies": {
     "@fluent-wallet/csp": "workspace:packages/csp",
     "@fluent-wallet/spec": "1.0.24",
+    "@fluent-wallet/wallet_refetch-phishing-list": "workspace:*",
     "@fluent-wallet/webextension": "workspace:packages/webextension"
   }
 }

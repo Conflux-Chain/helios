@@ -1,5 +1,16 @@
 const ru = {
   translation: {
+    // - phishing protection
+    phishingReviewAlert: 'Просмотреть предупреждение',
+    phishingWarningTitle: 'Подозрительный запрос сайта',
+    phishingWarningContent:
+      'Этот сайт отмечен как фишинговый. Продолжение может поставить ваши активы под угрозу.',
+    phishingRequestWarning:
+      'Этот запрос может быть опасен. Пожалуйста, проверьте его.',
+    phishingSiteWarning: 'Этот сайт может быть фишинговым.',
+    phishingKnownRisk: 'Я понимаю риск',
+    phishingContinueAnyway: 'Всё равно продолжить',
+
     // - common
     cancel: 'Отмена',
     simulate: 'Симулировать',

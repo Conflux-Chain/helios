@@ -88,6 +88,7 @@ function RequestSignature() {
           parsedMessage={parsedMessage}
           currentNetwork={app?.currentNetwork}
           errors={siweErrors}
+          phishing={req?.phishing}
         />
       )
     }
@@ -97,6 +98,7 @@ function RequestSignature() {
         currentNetwork={app?.currentNetwork}
         requestOrigin={origin}
         domainTypeName={typedDataDomainTypeName}
+        phishing={req?.phishing}
       />
     )
   }, [
@@ -105,6 +107,7 @@ function RequestSignature() {
     parsedMessage,
     typedData,
     personalSignData,
+    req?.phishing,
     app?.currentNetwork,
     origin,
     typedDataDomainTypeName,
@@ -164,6 +167,7 @@ function RequestSignature() {
         permitDescriptor={permitDescriptor}
         currentNetwork={app?.currentNetwork}
         requestOrigin={origin}
+        phishing={req?.phishing}
         siteIcon={siteIcon}
         sendStatus={sendStatus}
         sendError={sendError}

@@ -5,8 +5,14 @@ import {useCallback, useMemo, useState} from 'react'
 import SIWERiskModal from './SIWERiskModal'
 import dayjs from 'dayjs'
 import ConfirmInfo from './ConfirmInfo'
+import PhishingUrl from '../../../components/PhishingGuard/PhishingUrl'
 
-export const SignInSign = ({parsedMessage, currentNetwork, errors = {}}) => {
+export const SignInSign = ({
+  parsedMessage,
+  currentNetwork,
+  errors = {},
+  phishing,
+}) => {
   const {t} = useTranslation()
 
   const [modalState, setModalState] = useState({
@@ -45,6 +51,11 @@ export const SignInSign = ({parsedMessage, currentNetwork, errors = {}}) => {
         label: t('siweKeyUri'),
         value: parsedMessage?.uri,
         key: 'uri',
+        custom: parsedMessage?.uri ? (
+          <span id="uri" className="text-left">
+            <PhishingUrl value={parsedMessage.uri} phishing={phishing} />
+          </span>
+        ) : undefined,
       },
       {
         label: t('siweKeyNetwork'),
@@ -93,7 +104,7 @@ export const SignInSign = ({parsedMessage, currentNetwork, errors = {}}) => {
         value: parsedMessage?.resources,
       },
     ],
-    [parsedMessage, currentNetwork, errors, t],
+    [parsedMessage, currentNetwork, errors, phishing, t],
   )
 
   const selectedError = errors[modalState.errorKey]
@@ -144,4 +155,5 @@ SignInSign.propTypes = {
   parsedMessage: PropTypes.object,
   currentNetwork: PropTypes.object,
   errors: PropTypes.object,
+  phishing: PropTypes.object,
 }

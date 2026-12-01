@@ -32,11 +32,17 @@ import {
   deployERC20,
 } from '@fluent-wallet/test-helpers/deploy-contracts'
 
+import {checkCachedOrigin} from '@fluent-wallet/wallet_refetch-phishing-list/service.js'
+
 import '@fluent-wallet/test-helpers/setupNetwork.js'
 
 // Keep real unlock + RPC dispatch, but never contact a live feed in this suite.
 vi.mock('@fluent-wallet/wallet_refetch-phishing-list/service.js', () => ({
   refreshIfDue: vi.fn().mockResolvedValue(undefined),
+  checkCachedOrigin: vi.fn(async origin => ({
+    status: 'no-match',
+    hostname: new URL(origin).hostname,
+  })),
 }))
 
 const password = '12345678'
@@ -1423,6 +1429,11 @@ describe('integration test', () => {
         })
         expect(res2.result.length).toBe(1)
         expect(res2.result[0].site.origin).toBe(TEST_ORIGIN)
+        expect(res2.result[0].req.phishing).toEqual({
+          origin: TEST_ORIGIN,
+          hostname: 'foo.site',
+          status: 'no-match',
+        })
 
         await request({
           method: 'wallet_requestPermissions',
@@ -1734,7 +1745,7 @@ describe('integration test', () => {
       })
     })
     describe('personal_sign', () => {
-      test('cfx', async () => {
+      test('cfx resumes signing after unlock and checks phishing before confirmation', async () => {
         await request({
           method: 'wallet_importPrivateKey',
           params: {
@@ -1770,6 +1781,10 @@ describe('integration test', () => {
 
         await res
 
+        await request({method: 'wallet_lock', _popup: true})
+        expect(db.getLocked()).toBe(true)
+        checkCachedOrigin.mockClear()
+
         res = request({
           method: 'personal_sign',
           params: [
@@ -1781,7 +1796,26 @@ describe('integration test', () => {
           _origin: TEST_ORIGIN,
         })
 
+        await waitForExpect(() => expect(db.getUnlockReq().length).toBe(1))
+        expect(db.getAuthReq()).toHaveLength(0)
+        expect(checkCachedOrigin).not.toHaveBeenCalled()
+
+        const unlockResult = await request({
+          method: 'wallet_unlock',
+          params: {password},
+          _popup: true,
+        })
+        expect(unlockResult.error).toBeUndefined()
+        expect(db.getLocked()).toBe(false)
+
         await waitForExpect(() => expect(db.getAuthReq().length).toBe(1))
+        expect(checkCachedOrigin).toHaveBeenCalledTimes(1)
+        expect(checkCachedOrigin).toHaveBeenCalledWith(TEST_ORIGIN)
+        expect(db.getAuthReq()[0].req.phishing).toEqual({
+          origin: TEST_ORIGIN,
+          hostname: 'foo.site',
+          status: 'no-match',
+        })
 
         await request({
           method: 'personal_sign',

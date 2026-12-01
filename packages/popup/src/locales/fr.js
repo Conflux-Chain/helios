@@ -1,5 +1,16 @@
 const fr = {
   translation: {
+    // - phishing protection
+    phishingReviewAlert: 'Examiner l’alerte',
+    phishingWarningTitle: 'Demande suspecte d’un site web',
+    phishingWarningContent:
+      'Ce site est signalé pour hameçonnage. Continuer pourrait compromettre vos actifs.',
+    phishingRequestWarning:
+      'Cette demande peut présenter des risques. Veuillez la vérifier.',
+    phishingSiteWarning: 'Ce site pourrait être un site de hameçonnage.',
+    phishingKnownRisk: 'Je comprends le risque',
+    phishingContinueAnyway: 'Continuer quand même',
+
     // - common
     cancel: 'Annuler',
     simulate: 'Simuler',

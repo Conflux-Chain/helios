@@ -10,6 +10,7 @@ import {
 } from '../../../components'
 import PlaintextMessage from './PlaintextMessage'
 import ConfirmInfo from './ConfirmInfo'
+import PhishingUrl from '../../../components/PhishingGuard/PhishingUrl'
 
 const METADATA_LABEL_CLASS_NAME = 'w-[112px] shrink-0 text-xs font-normal'
 const METADATA_VALUE_CLASS_NAME = 'text-sm font-medium text-gray-80'
@@ -26,6 +27,7 @@ export const TypedDataSign = ({
   currentNetwork,
   requestOrigin,
   domainTypeName,
+  phishing,
 }) => {
   const {t} = useTranslation()
   const signedDomain = getSignedDomainValues(typedData, domainTypeName)
@@ -47,6 +49,14 @@ export const TypedDataSign = ({
       key: 'requestOrigin',
       label: t('typedDataRequestFrom'),
       value: requestOrigin,
+      customValueComponent: requestOrigin ? (
+        <span
+          id="requestOrigin"
+          className={`${METADATA_VALUE_CLASS_NAME} break-all text-left`}
+        >
+          <PhishingUrl value={requestOrigin} phishing={phishing} />
+        </span>
+      ) : undefined,
       className: 'break-all',
     },
     {
@@ -152,5 +162,6 @@ TypedDataSign.propTypes = {
   typedData: PropTypes.object.isRequired,
   currentNetwork: PropTypes.object,
   requestOrigin: PropTypes.string,
+  phishing: PropTypes.object,
   domainTypeName: PropTypes.oneOf(['EIP712Domain', 'CIP23Domain']).isRequired,
 }

@@ -14,6 +14,7 @@ import {
   TransactionResult,
 } from '../../components'
 import ImageWithFallback from '../../components/ImageWithFallback'
+import PhishingGuard from '../../components/PhishingGuard'
 
 import {ROUTES, RPC_METHODS, TX_STATUS} from '../../constants'
 import {useBalance, usePendingAuthReq} from '../../hooks/useApi'
@@ -610,25 +611,30 @@ function CallBundleConfirmation({
           </button>
         )}
 
-        <div className="flex w-full gap-3">
-          <Button
-            type="button"
-            variant="outlined"
-            className="flex-1"
-            disabled={disabled}
-            onClick={onReject}
-          >
-            {t('cancel')}
-          </Button>
-          <Button
-            type="button"
-            className="flex-1"
-            disabled={!canConfirm}
-            onClick={handleConfirm}
-          >
-            {t('confirm')}
-          </Button>
-        </div>
+        <PhishingGuard authReq={authReq} alertClassName="w-full">
+          {({requiresReview, onReview}) => (
+            <div className="flex w-full gap-3">
+              <Button
+                type="button"
+                variant="outlined"
+                className="flex-1"
+                disabled={disabled}
+                onClick={onReject}
+              >
+                {t('cancel')}
+              </Button>
+              <Button
+                type="button"
+                className="flex-1"
+                danger={requiresReview}
+                disabled={requiresReview ? disabled : !canConfirm}
+                onClick={requiresReview ? onReview : handleConfirm}
+              >
+                {t(requiresReview ? 'phishingReviewAlert' : 'confirm')}
+              </Button>
+            </div>
+          )}
+        </PhishingGuard>
       </footer>
 
       {pendingDelegationAction && (
