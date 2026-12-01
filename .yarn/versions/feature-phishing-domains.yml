@@ -1,8 +1,9 @@
 releases:
-  helios-background: patch
-  "@fluent-wallet/wallet_after-unlock": patch
+  "@fluent-wallet/wallet_add-pending-user-auth-request": patch
+  helios-popup: patch
 
 declined:
-  - "@fluent-wallet/wallet_refetch-phishing-list"
-  - browser-extension
   - helios
+  - helios-background
+  - browser-extension
+  - "@fluent-wallet/wallet_refetch-phishing-list"
