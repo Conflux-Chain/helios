@@ -1,5 +1,15 @@
 const en = {
   translation: {
+    // - phishing protection
+    phishingReviewAlert: 'Review alert',
+    phishingWarningTitle: 'Suspicious website request',
+    phishingWarningContent:
+      'This site is flagged for phishing. Continuing could compromise your assets.',
+    phishingRequestWarning: 'This request may pose risks. Please review.',
+    phishingSiteWarning: 'This site may be a phishing site.',
+    phishingKnownRisk: 'I understand the risk',
+    phishingContinueAnyway: 'Continue anyway',
+
     // - common
     cancel: 'Cancel',
     simulate: 'Simulate',

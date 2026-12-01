@@ -8,6 +8,7 @@ import {RPC_METHODS, TX_STATUS} from '../constants'
 import {usePendingAuthReq, useCurrentAddress} from '../hooks/useApi'
 import useLoading from '../hooks/useLoading'
 import {useLedgerBindingApi} from '../hooks'
+import PhishingGuard from './PhishingGuard'
 
 const {
   WALLET_REJECT_PENDING_AUTH_REQUEST,
@@ -163,33 +164,47 @@ function DappFooter({
   }
 
   return (
-    <footer className={`flex w-full px-3 z-50 ${className}`}>
-      <Button
-        id="cancelBtn"
-        className="flex-1"
-        variant="outlined"
-        onClick={onCancel}
-      >
-        {cancelText}
-      </Button>
-      <div className="w-3" />
-      {ConfirmComponent ? (
-        <ConfirmComponent
-          onConfirm={onConfirm}
-          confirmDisabled={confirmDisabled}
-          disabled={confirmDisabled || !req?.method}
-        />
-      ) : (
-        <Button
-          id="confirmBtn"
-          className="flex-1"
-          onClick={onConfirm}
-          disabled={confirmDisabled || !req?.method}
-        >
-          {confirmText}
-        </Button>
+    <PhishingGuard authReq={pendingAuthReq?.[0]} alertClassName="mx-3 mb-3">
+      {({requiresReview, onReview}) => (
+        <footer className={`flex w-full px-3 z-50 ${className}`}>
+          <Button
+            id="cancelBtn"
+            className="flex-1"
+            variant="outlined"
+            onClick={onCancel}
+          >
+            {cancelText}
+          </Button>
+          <div className="w-3" />
+          {requiresReview ? (
+            <Button
+              id="confirmBtn"
+              className="flex-1"
+              danger
+              onClick={onReview}
+              disabled={!req?.method}
+            >
+              {t('phishingReviewAlert')}
+            </Button>
+          ) : ConfirmComponent ? (
+            <ConfirmComponent
+              onConfirm={onConfirm}
+              confirmDisabled={confirmDisabled}
+              disabled={confirmDisabled || !req?.method}
+            />
+          ) : (
+            <Button
+              id="confirmBtn"
+              className="flex-1"
+              onClick={onConfirm}
+              disabled={confirmDisabled || !req?.method}
+            >
+              {confirmText}
+            </Button>
+          )}
+        </footer>
       )}
-    </footer>
+    </PhishingGuard>
   )
 }
 

@@ -1,5 +1,16 @@
 const uk = {
   translation: {
+    // - phishing protection
+    phishingReviewAlert: 'Переглянути попередження',
+    phishingWarningTitle: 'Підозрілий запит сайту',
+    phishingWarningContent:
+      'Цей сайт позначено як фішинговий. Продовження може поставити ваші активи під загрозу.',
+    phishingRequestWarning:
+      'Цей запит може бути небезпечним. Будь ласка, перевірте його.',
+    phishingSiteWarning: 'Цей сайт може бути фішинговим.',
+    phishingKnownRisk: 'Я розумію ризик',
+    phishingContinueAnyway: 'Усе одно продовжити',
+
     // - common
     cancel: 'Відміна',
     simulate: 'Симулювати',

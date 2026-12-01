@@ -25,6 +25,7 @@ import {formatPermitAmount, getPermitDisplayData} from '../../../utils/permit'
 import {VIEW_PERMIT_DATA} from '../../../constants/route'
 import ImageWithFallback from '../../../components/ImageWithFallback'
 import {convertDataToValue} from '@fluent-wallet/data-format'
+import PhishingUrl from '../../../components/PhishingGuard/PhishingUrl'
 
 const PermitTooltip = ({content, title, placement, children}) => (
   <Tooltip
@@ -99,6 +100,7 @@ export const Permit = ({
   permitDescriptor,
   currentNetwork,
   requestOrigin,
+  phishing,
   siteIcon,
   sendStatus,
   sendError,
@@ -252,7 +254,9 @@ export const Permit = ({
                 alt=""
                 className="mr-1 h-4 w-4 shrink-0 rounded-full text-right"
               />
-              <span className="truncate">{protocol}</span>
+              <span className="truncate">
+                <PhishingUrl value={protocol} phishing={phishing} />
+              </span>
             </PermitRow>
             <PermitRow label={t('typedDataInteractWith')}>
               <AddressDisplay
@@ -309,6 +313,7 @@ Permit.propTypes = {
   onCloseTransactionResult: PropTypes.func,
   permitDescriptor: PropTypes.object,
   requestOrigin: PropTypes.string,
+  phishing: PropTypes.object,
   sendError: PropTypes.object,
   sendStatus: PropTypes.string,
   setSendError: PropTypes.func,
