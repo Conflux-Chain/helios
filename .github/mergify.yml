@@ -13,12 +13,12 @@ queue_rules:
       - -conflict
       - -draft
       - -locked
-      - status-success~=^version-check\s\(.*\)$
-      - status-success~=^lint\s\(.*\)$
-      - status-success~=^build\s\(.*\)$
-      - status-success~=^build-doc\s\(.*\)$
-      - status-success~=^unit-test\s\(.*\)$
-      - status-success~=^integration-test\s\(.*\)$
+      - check-success~=^version-check\s\(.*\)$
+      - check-success~=^lint\s\(.*\)$
+      - check-success~=^build\s\(.*\)$
+      - check-success~=^build-doc\s\(.*\)$
+      - check-success~=^unit-test\s\(.*\)$
+      - check-success~=^integration-test\s\(.*\)$
       - '#review-threads-unresolved=0'
     merge_conditions:
       - '#approved-reviews-by>=1'
@@ -30,12 +30,12 @@ queue_rules:
       - -conflict
       - -draft
       - -locked
-      - status-success~=^version-check\s\(.*\)$
-      - status-success~=^lint\s\(.*\)$
-      - status-success~=^build\s\(.*\)$
-      - status-success~=^build-doc\s\(.*\)$
-      - status-success~=^unit-test\s\(.*\)$
-      - status-success~=^integration-test\s\(.*\)$
+      - check-success~=^version-check\s\(.*\)$
+      - check-success~=^lint\s\(.*\)$
+      - check-success~=^build\s\(.*\)$
+      - check-success~=^build-doc\s\(.*\)$
+      - check-success~=^unit-test\s\(.*\)$
+      - check-success~=^integration-test\s\(.*\)$
       - '#review-threads-unresolved=0'
     merge_method: squash
   - name: Automatic queue to dev on approval (__release-pkg)
@@ -49,7 +49,7 @@ queue_rules:
       - -conflict
       - -draft
       - -locked
-      - status-success~=^build\s\(.*\)$
+      - check-success~=^build\s\(.*\)$
       - '#review-threads-unresolved=0'
     merge_conditions:
       - '#approved-reviews-by>=1'
@@ -61,7 +61,7 @@ queue_rules:
       - -conflict
       - -draft
       - -locked
-      - status-success~=^build\s\(.*\)$
+      - check-success~=^build\s\(.*\)$
       - '#review-threads-unresolved=0'
     merge_method: squash
 
@@ -104,9 +104,9 @@ priority_rules:
   - name: priority for queue `Automatic queue to dev on approval`
     conditions:
       - head!=next
-      - status-success~=^version-check\s\(.*\)$
-      - status-success~=^lint\s\(.*\)$
-      - status-success~=^build-doc\s\(.*\)$
-      - status-success~=^unit-test\s\(.*\)$
-      - status-success~=^integration-test\s\(.*\)$
+      - check-success~=^version-check\s\(.*\)$
+      - check-success~=^lint\s\(.*\)$
+      - check-success~=^build-doc\s\(.*\)$
+      - check-success~=^unit-test\s\(.*\)$
+      - check-success~=^integration-test\s\(.*\)$
     priority: 2250
