@@ -2,30 +2,47 @@ import {useEffect, useState} from 'react'
 import {getTokenMarketData} from '@fluent-wallet/confluxscan-api/market.js'
 import usePolling from './usePolling'
 
-export default function usePortfolioQuotes(key, network, holdings) {
+const QUOTE_POLL_INTERVAL_MS = 60_000
+const SUCCESS_FEEDBACK_DURATION_MS = 3_000
+
+export default function usePortfolioQuotes({
+  pollKey,
+  cacheKey = pollKey,
+  network,
+  holdings,
+}) {
   const [result, setResult] = useState(null)
-  const current = result?.key === key ? result : null
-  const refresh = usePolling(key, 60000, async isCurrent => {
-    setResult(previous => ({
-      ...(previous?.key === key ? previous : {key}),
-      status: 'loading',
-    }))
-    try {
-      const contracts = holdings
-        .map(({quoteContract}) => quoteContract)
-        .filter(Boolean)
-      const quotes = await getTokenMarketData({network, contracts, isCurrent})
-      if (isCurrent())
-        setResult({
-          key,
-          quotes,
-          quotesRefreshedAt: Date.now(),
-          status: 'success',
-        })
-    } catch {
-      if (isCurrent()) setResult(previous => ({...previous, status: 'error'}))
-    }
-  })
+  const current =
+    cacheKey != null && result?.cacheKey === cacheKey ? result : null
+  const refresh = usePolling(
+    pollKey,
+    QUOTE_POLL_INTERVAL_MS,
+    async isCurrent => {
+      setResult(previous => ({
+        ...(previous?.cacheKey === cacheKey ? previous : {cacheKey}),
+        status: 'loading',
+      }))
+      try {
+        const contracts = holdings
+          .map(({quoteContract}) => quoteContract)
+          .filter(Boolean)
+        const quotes = await getTokenMarketData({network, contracts, isCurrent})
+        if (isCurrent())
+          setResult({
+            cacheKey,
+            quotes,
+            quotesRefreshedAt: Date.now(),
+            status: 'success',
+          })
+      } catch {
+        if (isCurrent())
+          setResult(previous => ({
+            ...(previous?.cacheKey === cacheKey ? previous : {cacheKey}),
+            status: 'error',
+          }))
+      }
+    },
+  )
 
   useEffect(() => {
     if (current?.status !== 'success') return
@@ -33,14 +50,14 @@ export default function usePortfolioQuotes(key, network, holdings) {
       setResult(previous =>
         previous === current ? {...current, status: 'idle'} : previous,
       )
-    }, 3000)
+    }, SUCCESS_FEEDBACK_DURATION_MS)
     return () => clearTimeout(timer)
   }, [current])
 
   return {
     quotes: current?.quotes,
     quotesRefreshedAt: current?.quotesRefreshedAt,
-    status: current?.status ?? (key ? 'loading' : 'idle'),
+    status: current?.status ?? (pollKey ? 'loading' : 'idle'),
     refresh,
   }
 }

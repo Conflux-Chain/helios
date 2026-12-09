@@ -1,5 +1,8 @@
 import {Big} from '@fluent-wallet/data-format'
-import {getMarketNetwork} from '@fluent-wallet/confluxscan-api/market.js'
+
+const USD_TOKEN_PRECISION = 2
+const DEFAULT_TOKEN_PRECISION = 6
+const MIN_DISPLAY_CHANGE_PERCENT = '0.1'
 
 function groupThousands(value) {
   const [integer, fraction] = value.split('.')
@@ -7,13 +10,11 @@ function groupThousands(value) {
   return fraction === undefined ? grouped : `${grouped}.${fraction}`
 }
 
-export function formatPortfolioAmount(network, holding) {
+export function formatPortfolioAmount(holding) {
   if (holding.quantity === null) return ''
   const quantity = new Big(holding.quantity)
-  const market = getMarketNetwork(network)
-  const isUsdToken =
-    holding.id !== 'native' && market?.usdTokens.includes(holding.quoteContract)
-  const precision = isUsdToken ? 2 : 6
+  const isUsdToken = Boolean(holding.isUsdToken)
+  const precision = isUsdToken ? USD_TOKEN_PRECISION : DEFAULT_TOKEN_PRECISION
   const rounded = quantity.round(precision, 0)
   if (rounded.eq(0) && quantity.gt(0)) {
     const minimum = new Big(`1e-${precision}`)
@@ -24,13 +25,15 @@ export function formatPortfolioAmount(network, holding) {
   )
 }
 
-export const formatPortfolioMoney = value =>
+const formatMoneyAmount = value =>
   groupThousands(new Big(value).round(2, 0).toFixed(2))
+
+export const formatPortfolioUSD = value => `$${formatMoneyAmount(value)}`
 
 export function formatPortfolioChangeUSD(value) {
   const change = new Big(value)
   const sign = change.gt(0) ? '+' : change.lt(0) ? '-' : ''
-  return `${sign}$ ${formatPortfolioMoney(change.abs())}`
+  return `${sign}${formatPortfolioUSD(change.abs())}`
 }
 
 export function formatPortfolioPercent(value) {
@@ -40,7 +43,7 @@ export function formatPortfolioPercent(value) {
 
 export function getChangeDisplay(percent) {
   const change = new Big(percent ?? 0)
-  if (change.abs().lt('0.1'))
+  if (change.abs().lt(MIN_DISPLAY_CHANGE_PERCENT))
     return {colorClassName: 'text-gray-40', percentSuffix: ''}
   return {
     colorClassName: change.gt(0) ? 'text-success' : 'text-error',

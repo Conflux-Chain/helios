@@ -33,14 +33,12 @@ import {
   CrossSpaceButton,
 } from './components'
 import {IS_DEV_MODE} from '@fluent-wallet/inner-utils'
-import {getMarketNetwork} from '@fluent-wallet/confluxscan-api/market.js'
 import {isRunningInSidePanel} from '../../utils/side-panel'
 import useHomePortfolio from '../../hooks/useHomePortfolio'
 import PortfolioTotal from './components/PortfolioTotal'
 import PortfolioRefreshStatus from './components/PortfolioRefreshStatus'
 function Home() {
   const portfolio = useHomePortfolio()
-  const supportsMarket = Boolean(getMarketNetwork(portfolio.network))
   const {t} = useTranslation()
   const [accountStatus, setAccountStatus] = useState(false)
   const [networkStatus, setNetworkStatus] = useState(false)
@@ -147,7 +145,7 @@ function Home() {
           <CurrentAccount onOpenAccount={onOpenAccount} />
           <CurrentNetwork onOpenNetwork={() => setNetworkStatus(true)} />
         </div>
-        {supportsMarket && (
+        {portfolio.supportsMarket && (
           <>
             <PortfolioTotal snapshot={portfolio.snapshot} />
             <PortfolioRefreshStatus
@@ -229,13 +227,11 @@ function Home() {
         onClose={() => setNetworkStatus(false)}
         open={networkStatus}
       />
-      {addTokenStatus && (
-        <AddToken
-          onClose={() => setAddTokenStatus(false)}
-          open={addTokenStatus}
-          onTokensChanged={portfolio.reloadHoldings}
-        />
-      )}
+      <AddToken
+        onClose={() => setAddTokenStatus(false)}
+        open={addTokenStatus}
+        onTokensChanged={portfolio.reloadHoldings}
+      />
       <Setting
         onClose={onCloseSetting}
         open={settingsStatus}

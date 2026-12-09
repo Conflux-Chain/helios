@@ -7,8 +7,8 @@ import usePolling from './usePolling'
 import usePortfolioQuotes from './usePortfolioQuotes'
 import {RPC_METHODS} from '../constants'
 import {
-  portfolioIdentity,
-  portfolioHoldings,
+  getPortfolioIdentity,
+  buildPortfolioHoldings,
   readPortfolioAddress,
 } from '../utils/portfolioDb'
 import {
@@ -16,46 +16,62 @@ import {
   createPortfolioSnapshot,
 } from '../utils/tokenPortfolio'
 
+const BALANCE_POLL_INTERVAL_MS = 3_000
+
 export default function useHomePortfolio() {
   const {data: address} = useCurrentAddress()
   const {provider} = useRPCProvider()
   const {network} = address
-  const identity = portfolioIdentity(address)
+  const identity = getPortfolioIdentity(address)
   const {data, error, mutate} = useSWR(
     identity && provider ? ['homePortfolio', identity] : null,
     () => readPortfolioAddress(provider, address.eid),
     {refreshInterval: 0, onError: () => {}},
   )
   const holdings = useMemo(
-    () => portfolioHoldings(data, network),
+    () => buildPortfolioHoldings(data, network),
     [data, network],
   )
-  const tokenSet = useMemo(() => holdingsSignature(holdings), [holdings])
+  const tokenSignature = useMemo(() => holdingsSignature(holdings), [holdings])
   const marketNetwork = getMarketNetwork(network)
   const ready = Boolean(identity && data && provider)
+  // Cache quotes per account and market network so token-list edits refresh
+  // quotes without clearing existing prices back to a skeleton.
+  const quoteCacheKey =
+    ready && marketNetwork ? `${identity}:${marketNetwork.chainId}` : null
   // Quantity changes revalue the snapshot without restarting either poll.
+  // marketNetwork is included because identity omits chainId.
   const pollKey = useMemo(
-    () => (ready ? [identity, provider, marketNetwork, tokenSet] : null),
-    [ready, identity, provider, marketNetwork, tokenSet],
+    () => (ready ? [identity, provider, marketNetwork, tokenSignature] : null),
+    [ready, identity, provider, marketNetwork, tokenSignature],
   )
-  const refreshBalances = usePolling(pollKey, 3000, async isCurrent => {
-    try {
-      await provider.request({
-        method: RPC_METHODS.WALLETDB_REFETCH_BALANCE,
-        networkName: network.name,
-        params: {strict: true},
-      })
-    } catch {
-      // The DB still has the last saved balances and any changes to watched tokens.
-    }
-    if (isCurrent()) await mutate()
-  })
+  const refreshBalances = usePolling(
+    pollKey,
+    BALANCE_POLL_INTERVAL_MS,
+    async isCurrent => {
+      try {
+        await provider.request({
+          method: RPC_METHODS.WALLETDB_REFETCH_BALANCE,
+          networkName: network.name,
+          params: {strict: true},
+        })
+      } catch {
+        // The DB still has the last saved balances and any changes to watched tokens.
+      }
+      if (isCurrent()) await mutate()
+    },
+  )
   const {
     quotes,
     quotesRefreshedAt,
     status: quoteStatus,
     refresh: refreshQuotes,
-  } = usePortfolioQuotes(marketNetwork ? pollKey : null, network, holdings)
+  } = usePortfolioQuotes({
+    pollKey: marketNetwork ? pollKey : null,
+    cacheKey: quoteCacheKey,
+    network,
+    holdings,
+  })
   const snapshot = useMemo(
     () =>
       createPortfolioSnapshot({
@@ -69,6 +85,7 @@ export default function useHomePortfolio() {
     snapshot,
     status: ready ? quoteStatus : !data && error ? 'error' : 'loading',
     network,
+    supportsMarket: Boolean(marketNetwork),
     reloadHoldings: () => mutate(),
     retry: () =>
       ready ? Promise.all([refreshBalances(), refreshQuotes()]) : mutate(),

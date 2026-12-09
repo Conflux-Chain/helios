@@ -1,7 +1,7 @@
 import PropTypes from 'prop-types'
 import {
   formatPortfolioChangeUSD,
-  formatPortfolioMoney,
+  formatPortfolioUSD,
   getChangeDisplay,
 } from '../../../utils/portfolioFormat'
 import Text from '../../../components/Text'
@@ -18,9 +18,7 @@ export default function PortfolioTotal({snapshot}) {
           <Text
             as="div"
             text={
-              hasRefreshedQuotes
-                ? `$${formatPortfolioMoney(snapshot.totalUSD)}`
-                : ''
+              hasRefreshedQuotes ? formatPortfolioUSD(snapshot.totalUSD) : ''
             }
             placeholderAnimation
             className="text-xl text-ellipsis max-w-full"

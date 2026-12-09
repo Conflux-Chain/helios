@@ -23,12 +23,7 @@ function HomeTokenList({onOpenAddToken, portfolio}) {
       </span>
       <TokenList>
         {portfolio.snapshot.holdings.map((holding, index) => (
-          <HomeTokenItem
-            key={holding.id}
-            holding={holding}
-            index={index}
-            network={portfolio.network}
-          />
+          <HomeTokenItem key={holding.id} holding={holding} index={index} />
         ))}
       </TokenList>
     </div>

@@ -362,7 +362,7 @@ export const useDbRefetchBalance = (params = {}) => {
   return [mutate, mutateAll]
 }
 
-export const useCurrentNetworkTokens = ({fuzzy, addressId}) => {
+export const useCurrentNetworkTokens = ({fuzzy, addressId, enabled = true}) => {
   const {
     data: {
       network: {eid: networkId},
@@ -370,7 +370,7 @@ export const useCurrentNetworkTokens = ({fuzzy, addressId}) => {
   } = useCurrentAddress()
 
   return useRPC(
-    networkId
+    enabled && networkId
       ? [
           QUERY_TOKEN,
           'useCurrentNetworkTokens',
@@ -384,12 +384,14 @@ export const useCurrentNetworkTokens = ({fuzzy, addressId}) => {
   )
 }
 
-export const useCurrentAddressTokens = () => {
+export const useCurrentAddressTokens = ({enabled = true} = {}) => {
   const {
     data: {eid: addressId},
   } = useCurrentAddress()
   return useRPC(
-    addressId ? [QUERY_ADDRESS, 'useCurrentAddressTokens', addressId] : null,
+    enabled && addressId
+      ? [QUERY_ADDRESS, 'useCurrentAddressTokens', addressId]
+      : null,
     {
       addressId,
       g: {token: 1},

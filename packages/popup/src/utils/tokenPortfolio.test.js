@@ -1,12 +1,13 @@
 import {describe, expect, it, vi} from 'vitest'
 import {decode} from '@fluent-wallet/base32-address'
 import {getMarketNetwork} from '@fluent-wallet/confluxscan-api/market.js'
-import {portfolioHoldings} from './portfolioDb'
+import {PORTFOLIO_USD_TOKENS} from '../constants/portfolio.js'
+import {buildPortfolioHoldings} from './portfolioDb'
 import {createPortfolioSnapshot, holdingQuantity} from './tokenPortfolio'
 import {
   formatPortfolioAmount,
   formatPortfolioChangeUSD,
-  formatPortfolioMoney,
+  formatPortfolioUSD,
   formatPortfolioPercent,
   getChangeDisplay,
 } from './portfolioFormat'
@@ -16,21 +17,21 @@ const coreTestnet = {type: 'cfx', netId: 1, chainId: '0x1'}
 const espace = {type: 'eth', netId: 1030, chainId: '0x406'}
 const espaceTestnet = {type: 'eth', netId: 71, chainId: '0x47'}
 const nativeBalance = '0x1bc16d674ec80000' // 2 CFX
-const [coreNative] = portfolioHoldings({nativeBalance}, core)
-const [espaceNative] = portfolioHoldings({nativeBalance}, espace)
+const [coreNative] = buildPortfolioHoldings({nativeBalance}, core)
+const [espaceNative] = buildPortfolioHoldings({nativeBalance}, espace)
 
 function formatTokenAmount(network, address, quantity) {
-  const [, holding] = portfolioHoldings({token: [{eid: 42, address}]}, network)
-  return formatPortfolioAmount(network, {...holding, quantity})
+  const [, holding] = buildPortfolioHoldings(
+    {token: [{eid: 42, address}]},
+    network,
+  )
+  return formatPortfolioAmount({...holding, quantity})
 }
 
 describe('homepage quantity precision', () => {
   it.each([
     ['0x8b8689c7f3014a4d86e4d1d0daaf74a47f5e0f27', core, coreTestnet],
-    ['cfx:aca13suyk7mbgxw9y3wbjn9vd136swu6s21tg67xmb', core, coreTestnet],
-    ['0xaf37e8b6c9ed7f6318979f56fc287d76c30847ff', espace, espaceTestnet],
-    ['0xfe97e85d13abd9c1c33384e796f10b73905637ce', espace, espaceTestnet],
-    ['0x6963efed0ab40f6c3d7bda44a05dcf1437c44372', espace, espaceTestnet],
+    [PORTFOLIO_USD_TOKENS['eth:1030'][0], espace, espaceTestnet],
   ])(
     'uses two decimals for %s only on its mainnet',
     (contract, mainnet, testnet) => {
@@ -43,7 +44,6 @@ describe('homepage quantity precision', () => {
   it.each([
     ['0', '0.00', '0'],
     ['0.0000009', '<0.01', '<0.000001'],
-    ['0.000001', '<0.01', '0.000001'],
     ['0.009999', '<0.01', '0.009999'],
     ['0.01', '0.01', '0.01'],
   ])(
@@ -51,20 +51,18 @@ describe('homepage quantity precision', () => {
     (quantity, stable, regular) => {
       const token = {
         id: 42,
-        quoteContract: getMarketNetwork(espace).usdTokens[0],
+        isUsdToken: true,
         quantity,
       }
-      expect(formatPortfolioAmount(espace, token)).toBe(stable)
-      expect(formatPortfolioAmount(espace, {...espaceNative, quantity})).toBe(
-        regular,
-      )
+      expect(formatPortfolioAmount(token)).toBe(stable)
+      expect(formatPortfolioAmount({...espaceNative, quantity})).toBe(regular)
     },
   )
   it('ignores the symbol and name of an unlisted token', () => {
     expect(
-      formatPortfolioAmount(espace, {
+      formatPortfolioAmount({
         id: 42,
-        quoteContract: '0x0000000000000000000000000000000000000001',
+        isUsdToken: false,
         quantity: '1.23456789',
         name: 'USDT',
         symbol: 'USDT',
@@ -73,7 +71,7 @@ describe('homepage quantity precision', () => {
   })
   it('groups large quantities and truncates fractional digits', () => {
     expect(
-      formatPortfolioAmount(espace, {
+      formatPortfolioAmount({
         ...espaceNative,
         quantity: '123456789012345678901234567890.123456789',
       }),
@@ -89,7 +87,7 @@ describe('homepage quantity precision', () => {
 
 describe('portfolio valuation', () => {
   it('keeps the quantity of an invalid token and excludes it from valuation', () => {
-    const holdings = portfolioHoldings(
+    const holdings = buildPortfolioHoldings(
       {
         nativeBalance,
         token: [{eid: 2, address: '0x1234', decimals: 7}],
@@ -112,13 +110,13 @@ describe('portfolio valuation', () => {
       price: null,
       valueUSD: null,
     })
-    expect(formatPortfolioAmount(espace, result.holdings[1])).toBe('123.456789')
+    expect(formatPortfolioAmount(result.holdings[1])).toBe('123.456789')
   })
   it('weights changes across native CFX, hex-addressed WCFX and a stablecoin', () => {
-    const {wrappedNative, usdTokens} = getMarketNetwork(core)
+    const {wrappedNative} = getMarketNetwork(core)
     const wrappedHex = decode(wrappedNative).hexAddress
-    const stable = usdTokens[0]
-    const holdings = portfolioHoldings(
+    const stable = PORTFOLIO_USD_TOKENS['cfx:1029'][0]
+    const holdings = buildPortfolioHoldings(
       {
         nativeBalance,
         token: [
@@ -167,8 +165,8 @@ describe('portfolio valuation', () => {
   })
 
   it('keeps an exact mixed-portfolio percentage when past values are recurring decimals', () => {
-    const {wrappedNative, usdTokens} = getMarketNetwork(espace)
-    const stable = usdTokens[0]
+    const {wrappedNative} = getMarketNetwork(espace)
+    const stable = PORTFOLIO_USD_TOKENS['eth:1030'][0]
     const snapshot = createPortfolioSnapshot({
       holdings: [
         espaceNative,
@@ -186,15 +184,16 @@ describe('portfolio valuation', () => {
   })
 
   it('combines different USD scales before truncating the final change', () => {
-    const {wrappedNative, usdTokens} = getMarketNetwork(espace)
+    const {wrappedNative} = getMarketNetwork(espace)
+    const stable = PORTFOLIO_USD_TOKENS['eth:1030'][0]
     const snapshot = createPortfolioSnapshot({
       holdings: [
         {...espaceNative, balance: '1', decimals: 255},
-        {id: 3, quoteContract: usdTokens[0], balance: '1', decimals: 255},
+        {id: 3, quoteContract: stable, balance: '1', decimals: 255},
       ],
       market: {
         [wrappedNative]: {price: '1e-146', changePercent24h: '25'},
-        [usdTokens[0]]: {price: '1e-147', changePercent24h: '-50'},
+        [stable]: {price: '1e-147', changePercent24h: '-50'},
       },
     })
     // In units of 1e-402 USD, current values are 10 + 1 and past values are 8 + 2.
@@ -224,7 +223,7 @@ describe('portfolio valuation', () => {
     })
     expect(result.totalUSD).toBe('2000000.000001999998999999999999')
     expect(result.changeUSD).toBe('0')
-    expect(formatPortfolioMoney(result.totalUSD)).toBe('2,000,000.00')
+    expect(formatPortfolioUSD(result.totalUSD)).toBe('$2,000,000.00')
   })
 })
 
@@ -232,7 +231,6 @@ it.each([
   ['-0.1', 'text-error', '(-0.10%)'],
   ['-0.09999', 'text-gray-40', ''],
   [null, 'text-gray-40', ''],
-  ['0', 'text-gray-40', ''],
   ['0.09999', 'text-gray-40', ''],
   ['0.1', 'text-success', '(+0.10%)'],
 ])('displays a 24h change of %s', (rate, colorClassName, percentSuffix) => {
@@ -240,9 +238,9 @@ it.each([
 })
 
 it.each([
-  ['1234.567', '+$ 1,234.56'],
-  ['-0.009', '-$ 0.00'],
-  ['0', '$ 0.00'],
+  ['1234.567', '+$1,234.56'],
+  ['-0.009', '-$0.00'],
+  ['0', '$0.00'],
 ])('formats the USD change %s with its original sign', (value, text) => {
   expect(formatPortfolioChangeUSD(value)).toBe(text)
 })

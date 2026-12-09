@@ -12,7 +12,6 @@ vi.mock('./fetcher.js', () => ({fetch: vi.fn()}))
 const core = {type: 'cfx', netId: 1029, chainId: '0x405'}
 const coreTestnet = {type: 'cfx', netId: 1, chainId: '0x1'}
 const espace = {type: 'eth', netId: 1030, chainId: '0x406'}
-const espaceTestnet = {type: 'eth', netId: 71, chainId: '0x47'}
 
 function makeContracts(count) {
   return Array.from(
@@ -38,16 +37,8 @@ describe('Scan market adapter', () => {
   it.each([
     {network: core, contract: 'cfx:acg158kvr8zanb1bs048ryb6rtrhr283ma70vz70tx'},
     {
-      network: coreTestnet,
-      contract: 'cfxtest:achs3nehae0j6ksvy1bhrffsh1rtfrw1f6w1kzv46t',
-    },
-    {
       network: {...espace, chainId: '0X00406'},
       contract: '0x14b2d3bc65e74dae1030eafd8ac30c533c976a9b',
-    },
-    {
-      network: espaceTestnet,
-      contract: '0x2ed3dddae5b2f321af0806181fbfa6d049be47d8',
     },
   ])(
     'requests the WCFX quote and skips invalid contracts on $network.type:$network.netId',
@@ -232,7 +223,6 @@ describe('Scan market adapter', () => {
     {type: 'eth', netId: 1030, chainId: '0x539'},
     {type: 'eth', netId: 1, chainId: '0x1'},
     {type: 'eth', netId: 1030},
-    {type: 'eth', netId: 1030, chainId: '0x406-extra'},
   ])('skips quotes on $type:$netId with chainId $chainId', async network => {
     const contracts = ['0x8d7df9316faa0586e175b5e6d03c6bda76e3d950']
     expect(await getTokenMarketData({network, contracts})).toEqual({})

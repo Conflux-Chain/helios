@@ -126,10 +126,8 @@ const fallbackBalanceTracker = async (
     const nativeFailure = results.find(r => !r.ok && r.tokenAddress === '0x0')
     if (nativeFailure) throw nativeFailure.err
 
-    const hasSuccess = results.some(r => r.ok)
-    if (!hasSuccess) {
-      const firstFailure = results.find(r => !r.ok)
-      if (firstFailure) throw firstFailure.err
+    if (!results.some(r => r.ok) && results.length > 0) {
+      throw results[0].err
     }
   }
 

@@ -1,6 +1,28 @@
 import PropTypes from 'prop-types'
 import {useTranslation} from 'react-i18next'
 
+function getRefreshDisplay(status, time, t) {
+  switch (status) {
+    case 'error':
+      return {
+        icon: 'portfolio-update-failed',
+        stateText: t('portfolioUpdateFailed'),
+      }
+    case 'loading':
+      return {
+        icon: 'portfolio-updating',
+        stateText: time
+          ? t('portfolioUpdatingAt', {time})
+          : t('portfolioUpdating'),
+      }
+    default:
+      return {
+        icon: 'portfolio-updated',
+        stateText: t('portfolioUpdatedAt', {time}),
+      }
+  }
+}
+
 export default function PortfolioRefreshStatus({
   status,
   quotesRefreshedAt,
@@ -14,20 +36,7 @@ export default function PortfolioRefreshStatus({
     minute: '2-digit',
     hour12: false,
   })
-  const stateText =
-    status === 'error'
-      ? t('portfolioUpdateFailed')
-      : status === 'loading'
-      ? time
-        ? t('portfolioUpdatingAt', {time})
-        : t('portfolioUpdating')
-      : t('portfolioUpdatedAt', {time})
-  const icon =
-    status === 'error'
-      ? 'portfolio-update-failed'
-      : status === 'loading'
-      ? 'portfolio-updating'
-      : 'portfolio-updated'
+  const {icon, stateText} = getRefreshDisplay(status, time, t)
   return (
     <div
       className={`flex items-start mt-1 min-h-4 shrink-0 text-xs font-normal text-[#bebdc9] ${
@@ -52,16 +61,13 @@ export default function PortfolioRefreshStatus({
               ? ` • ${t('portfolioLastUpdatedAt', {time})}`
               : ''}
             {status === 'error' && (
-              <>
-                {', '}
-                <button
-                  type="button"
-                  className="text-[#4d71ff] whitespace-nowrap"
-                  onClick={retry}
-                >
-                  {t('portfolioRetry')}
-                </button>
-              </>
+              <button
+                type="button"
+                className="ml-1.5 text-[#4d71ff] whitespace-nowrap"
+                onClick={retry}
+              >
+                {t('portfolioRetry')}
+              </button>
             )}
           </span>
         </>

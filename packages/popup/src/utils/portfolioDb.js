@@ -2,6 +2,7 @@ import {
   getMarketNetwork,
   normalizeMarketAddress,
 } from '@fluent-wallet/confluxscan-api/market.js'
+import {PORTFOLIO_USD_TOKENS} from '../constants/portfolio.js'
 import {
   QUERY_ADDRESS,
   QUERY_BALANCE,
@@ -38,7 +39,7 @@ export async function readPortfolioAddress(provider, addressId) {
   return {...address, token, balance}
 }
 
-export function portfolioIdentity(address) {
+export function getPortfolioIdentity(address) {
   const {network, eid, value} = address ?? {}
   if (!eid || !value || !network?.eid) return null
   return `${network.type}:${network.netId}:${
@@ -54,7 +55,7 @@ function normalizedTokenAddress(network, address) {
   }
 }
 
-export function portfolioHoldings(address, network) {
+export function buildPortfolioHoldings(address, network) {
   const balances = new Map()
   for (const balance of address?.balance ?? []) {
     // The reverse lookup of a component reference returns one parent object.
@@ -62,6 +63,9 @@ export function portfolioHoldings(address, network) {
       balances.set(balance.token.eid, balance.value)
   }
   const market = getMarketNetwork(network)
+  const usdTokens = market
+    ? PORTFOLIO_USD_TOKENS[`${network.type}:${network.netId}`] ?? []
+    : []
   const tokenHoldings = new Map()
   for (const token of address?.token ?? []) {
     const contract = normalizedTokenAddress(network, token.address)
@@ -80,6 +84,7 @@ export function portfolioHoldings(address, network) {
       id: token.eid,
       balance: balance ?? '0x0',
       quoteContract: market ? contract : null,
+      isUsdToken: Boolean(contract && usdTokens.includes(contract)),
     })
   }
   const ticker = network?.ticker ?? {}
@@ -91,6 +96,7 @@ export function portfolioHoldings(address, network) {
       logoURI: ticker.iconUrls?.[0],
       balance: address?.nativeBalance ?? null,
       quoteContract: market?.wrappedNative ?? null,
+      isUsdToken: false,
     },
     ...tokenHoldings.values(),
   ]

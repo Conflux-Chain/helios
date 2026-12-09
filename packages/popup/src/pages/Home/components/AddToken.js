@@ -55,10 +55,13 @@ function AddToken({onClose, open, onTokensChanged}) {
 
   const {netId} = network
   const {data: networkTokens, mutate: mutateNetworkTokens} =
-    useCurrentNetworkTokens({fuzzy: debouncedSearchContent || null})
+    useCurrentNetworkTokens({
+      fuzzy: debouncedSearchContent || null,
+      enabled: open,
+    })
 
   const {data: addressTokens, mutate: mutateAddressTokens} =
-    useCurrentAddressTokens()
+    useCurrentAddressTokens({enabled: open})
 
   const isCfxChain = useNetworkTypeIsCfx()
 
@@ -69,7 +72,8 @@ function AddToken({onClose, open, onTokensChanged}) {
   }, [addressId, networkTokens, addressTokens])
 
   const {data: other20Token} = useValidate20Token(
-    debouncedSearchContent &&
+    open &&
+      debouncedSearchContent &&
       validateAddress(debouncedSearchContent, isCfxChain, netId) &&
       debouncedSearchContent,
   )

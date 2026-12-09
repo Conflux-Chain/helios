@@ -1,7 +1,8 @@
 import {describe, expect, it} from 'vitest'
 import {decode, encode} from '@fluent-wallet/base32-address'
 import {getMarketNetwork} from '@fluent-wallet/confluxscan-api/market.js'
-import {portfolioHoldings, portfolioIdentity} from './portfolioDb'
+import {PORTFOLIO_USD_TOKENS} from '../constants/portfolio.js'
+import {buildPortfolioHoldings, getPortfolioIdentity} from './portfolioDb'
 
 const core = {type: 'cfx', netId: 1029, chainId: '0x405'}
 const espace = {type: 'eth', netId: 1030, chainId: '0x406'}
@@ -20,7 +21,7 @@ describe('portfolio database', () => {
       {value: '0x7', token: {eid: 7}},
     ]
     for (const token of [aliases, [...aliases].reverse()]) {
-      const holdings = portfolioHoldings(
+      const holdings = buildPortfolioHoldings(
         {nativeBalance: '0x2', token, balance},
         core,
       )
@@ -38,19 +39,19 @@ describe('portfolio database', () => {
 
   it('deduplicates token aliases on networks without quotes', () => {
     const network = {type: 'eth', netId: 1, chainId: '0x1'}
-    const address = getMarketNetwork(espace).usdTokens[0]
+    const address = PORTFOLIO_USD_TOKENS['eth:1030'][0]
     const token = [
       {eid: 3, address},
       {eid: 2, address: address.toUpperCase()},
     ]
-    expect(portfolioHoldings({token}, network)).toMatchObject([
+    expect(buildPortfolioHoldings({token}, network)).toMatchObject([
       {id: 'native', quoteContract: null},
       {id: 2, address: token[1].address, quoteContract: null},
     ])
   })
 
   it('reads only visible tokens and their balances for the selected address', () => {
-    const rows = portfolioHoldings(
+    const rows = buildPortfolioHoldings(
       {
         nativeBalance: '0x5',
         token: [
@@ -74,7 +75,11 @@ describe('portfolio database', () => {
 
   it('keys the address by network, entity ID and normalized address', () => {
     expect(
-      portfolioIdentity({eid: 1, value: '0xABC', network: {...espace, eid: 3}}),
+      getPortfolioIdentity({
+        eid: 1,
+        value: '0xABC',
+        network: {...espace, eid: 3},
+      }),
     ).toBe('eth:1030:3:1:0xabc')
   })
 })

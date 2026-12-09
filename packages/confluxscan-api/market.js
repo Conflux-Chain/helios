@@ -23,29 +23,18 @@ export const TOKEN_MARKET_NETWORKS = {
   [`cfx:${CFX_MAINNET_NETID}`]: {
     chainId: CFX_MAINNET_CHAINID,
     wrappedNative: CFX_MAINNET_WCFX_ADDRESS,
-    usdTokens: [
-      'cfx:acf2rcsh8payyxpg6xj7b0ztswwh81ute60tsw35j7',
-      'cfx:aca13suyk7mbgxw9y3wbjn9vd136swu6s21tg67xmb',
-    ],
   },
   [`cfx:${CFX_TESTNET_NETID}`]: {
     chainId: CFX_TESTNET_CHAINID,
     wrappedNative: CFX_TESTNET_WCFX_ADDRESS,
-    usdTokens: [],
   },
   [`eth:${CFX_ESPACE_MAINNET_NETID}`]: {
     chainId: CFX_ESPACE_MAINNET_CHAINID,
     wrappedNative: CFX_ESPACE_MAINNET_WCFX_ADDRESS,
-    usdTokens: [
-      '0xaf37e8b6c9ed7f6318979f56fc287d76c30847ff',
-      '0xfe97e85d13abd9c1c33384e796f10b73905637ce',
-      '0x6963efed0ab40f6c3d7bda44a05dcf1437c44372',
-    ],
   },
   [`eth:${CFX_ESPACE_TESTNET_NETID}`]: {
     chainId: CFX_ESPACE_TESTNET_CHAINID,
     wrappedNative: CFX_ESPACE_TESTNET_WCFX_ADDRESS,
-    usdTokens: [],
   },
 }
 
@@ -60,10 +49,15 @@ export function getMarketNetwork(network) {
   return normalizedChainId === market.chainId ? market : undefined
 }
 
+const HEX_ADDRESS_RE = /^0x[\da-f]{40}$/i
+const REQUEST_MIN_INTERVAL_MS = 250
+const REQUEST_TIMEOUT_MS = 10_000
+const MAX_CONTRACTS_PER_BATCH = 30
+
 export function normalizeMarketAddress(network, address) {
   if (network?.type === 'cfx') {
     const decoded = decode(
-      /^0x[\da-f]{40}$/i.test(address)
+      HEX_ADDRESS_RE.test(address)
         ? encode(address.toLowerCase(), network.netId, false)
         : address,
     )
@@ -71,7 +65,7 @@ export function normalizeMarketAddress(network, address) {
       throw new Error('Invalid Core token contract for network')
     return encode(decoded.hexAddress, decoded.netId, false).toLowerCase()
   }
-  if (network?.type !== 'eth' || !/^0x[\da-f]{40}$/i.test(address))
+  if (network?.type !== 'eth' || !HEX_ADDRESS_RE.test(address))
     throw new Error('Invalid eSpace token contract')
   return address.toLowerCase()
 }
@@ -102,24 +96,27 @@ const pending = new Map()
 const queues = new Map()
 
 // Space requests at least 250 ms apart per Scan host (free quota: 5/s).
-async function reserveRequest(networkId) {
-  const previous = queues.get(networkId) || Promise.resolve()
-  const next = previous.then(() => new Promise(r => setTimeout(r, 250)))
-  queues.set(networkId, next)
+async function reserveRequest(queueKey) {
+  const previous = queues.get(queueKey) || Promise.resolve()
+  const next = previous.then(
+    () => new Promise(r => setTimeout(r, REQUEST_MIN_INTERVAL_MS)),
+  )
+  queues.set(queueKey, next)
   await previous
   void next.then(() => {
-    if (queues.get(networkId) === next) queues.delete(networkId)
+    if (queues.get(queueKey) === next) queues.delete(queueKey)
   })
 }
 
 function getBatch(network, contracts) {
-  const key = `${network.type}:${network.netId}:${contracts.join(',')}`
+  const networkKey = `${network.type}:${network.netId}`
+  const key = `${networkKey}:${contracts.join(',')}`
   if (pending.has(key)) return pending.get(key)
   const promise = (async () => {
-    await reserveRequest(network.netId)
+    await reserveRequest(networkKey)
     const res = await fetch(getURL(network.netId, 'token/tokeninfos'), {
       searchParams: {contracts: contracts.join(',')},
-      timeout: 10000,
+      timeout: REQUEST_TIMEOUT_MS,
       retry: 0,
     }).json()
     const core = network.type === 'cfx'
@@ -127,6 +124,7 @@ function getBatch(network, contracts) {
     if ((core ? res.code !== 0 : res.status !== '1') || !Array.isArray(rows))
       throw new Error(res.message || 'Failed to fetch token market data')
 
+    const requestedContracts = new Set(contracts)
     const result = {}
     for (const row of rows) {
       let contract
@@ -135,7 +133,7 @@ function getBatch(network, contracts) {
       } catch {
         continue
       }
-      if (!contracts.includes(contract)) continue
+      if (!requestedContracts.has(contract)) continue
       result[contract] = normalizeQuote(row)
     }
     return result
@@ -161,10 +159,10 @@ export async function getTokenMarketData({
   }
   const normalized = [...valid].sort()
   const quotes = {}
-  for (let i = 0; i < normalized.length; i += 30) {
+  for (let i = 0; i < normalized.length; i += MAX_CONTRACTS_PER_BATCH) {
     if (!isCurrent())
       throw new DOMException('Quote request is no longer current', 'AbortError')
-    const batch = normalized.slice(i, i + 30)
+    const batch = normalized.slice(i, i + MAX_CONTRACTS_PER_BATCH)
     Object.assign(quotes, await getBatch(network, batch))
   }
   return quotes

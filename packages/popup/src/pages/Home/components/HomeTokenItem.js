@@ -1,16 +1,18 @@
 import PropTypes from 'prop-types'
+import {Big} from '@fluent-wallet/data-format'
 import Text from '../../../components/Text'
 import {
   formatPortfolioAmount,
-  formatPortfolioMoney,
+  formatPortfolioUSD,
   getChangeDisplay,
 } from '../../../utils/portfolioFormat'
 import {useCheckImage} from '../../../hooks'
 import Tooltip from '@fluent-wallet/component-tooltip'
 
-export default function HomeTokenItem({holding, network, index}) {
+export default function HomeTokenItem({holding, index}) {
   const {symbol, name, logoURI, quantity, valueUSD, changePercent24h} = holding
-  const showValue = valueUSD !== null && quantity !== null && quantity !== '0'
+  const showValue =
+    valueUSD !== null && quantity !== null && new Big(quantity).gt(0)
   const {colorClassName, percentSuffix} = getChangeDisplay(changePercent24h)
   const isImgUrl = useCheckImage(logoURI)
   return (
@@ -39,14 +41,14 @@ export default function HomeTokenItem({holding, network, index}) {
       </div>
       <div className="flex flex-col items-end min-w-0 max-w-[65%]">
         <div className="display-balance-container flex text-gray-80 font-mono font-normal items-center max-w-full">
-          <div className={`text-ellipsis relative max-w-full`}>
+          <div className="text-ellipsis relative max-w-full">
             <Tooltip
               content={`${
                 quantity === null ? '' : `${quantity} ${symbol ?? ''}`
               }`}
             >
               <Text
-                text={formatPortfolioAmount(network, holding)}
+                text={formatPortfolioAmount(holding)}
                 placeholderAnimation
                 as="div"
                 className="leading-[18px]"
@@ -56,7 +58,7 @@ export default function HomeTokenItem({holding, network, index}) {
         </div>
         {showValue && (
           <span className={`text-xs max-w-full truncate ${colorClassName}`}>
-            {`$ ${formatPortfolioMoney(valueUSD)}${percentSuffix}`}
+            {`${formatPortfolioUSD(valueUSD)}${percentSuffix}`}
           </span>
         )}
       </div>
@@ -66,6 +68,5 @@ export default function HomeTokenItem({holding, network, index}) {
 
 HomeTokenItem.propTypes = {
   holding: PropTypes.object.isRequired,
-  network: PropTypes.object.isRequired,
   index: PropTypes.number.isRequired,
 }

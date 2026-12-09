@@ -1,4 +1,4 @@
-import {useEffect, useRef} from 'react'
+import {useCallback, useEffect, useRef} from 'react'
 import {useLatest} from 'react-use'
 
 export default function usePolling(key, interval, poll) {
@@ -42,5 +42,5 @@ export default function usePolling(key, interval, poll) {
     }
   }, [key, interval, latest])
 
-  return () => refreshRef.current?.()
+  return useCallback(() => refreshRef.current?.(), [])
 }

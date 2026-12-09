@@ -67,12 +67,18 @@ function portfolioTotals(valuesByChangePercent) {
     const valueUnits = value.units.mul(powerOfTen(usdDecimals - value.decimals))
     currentUnits = currentUnits.add(valueUnits)
     // A group's previous value can be a repeating decimal. Sum exact fractions
-    // so truncation happens only when calculating the final change.
+    // reduced by GCD so denominators stay bounded and truncation happens only once.
     const pastNumerator = valueUnits.mul(powerOfTen(growth.decimals))
-    previousNumerator = previousNumerator
+    const commonDivisor = previousDenominator.gcd(growth.units)
+    const nextNumerator = previousNumerator
+      .mul(growth.units.div(commonDivisor))
+      .add(pastNumerator.mul(previousDenominator.div(commonDivisor)))
+    const nextDenominator = previousDenominator
+      .div(commonDivisor)
       .mul(growth.units)
-      .add(pastNumerator.mul(previousDenominator))
-    previousDenominator = previousDenominator.mul(growth.units)
+    const reducedDivisor = nextNumerator.gcd(nextDenominator)
+    previousNumerator = nextNumerator.div(reducedDivisor)
+    previousDenominator = nextDenominator.div(reducedDivisor)
   }
   const changeNumerator = currentUnits
     .mul(previousDenominator)
