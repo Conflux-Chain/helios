@@ -79,19 +79,25 @@ const fallbackBalanceTracker = async (
     rpcs: {cfx_getBalance, eth_getBalance},
     params: {users, tokens},
     network: {type},
+    strictBalance,
   },
 ) => {
   const getBalanceMethod = type === 'cfx' ? cfx_getBalance : eth_getBalance
   const userAddresses = [...new Set(users.map(user => user.toLowerCase()))]
   const tokenAddresses = [...new Set(tokens.map(token => token.toLowerCase()))]
+  // Strict refreshes intercept node errors to handle failures per asset.
+  const rpcOptions = {errorFallThrough: strictBalance === true}
 
   const queryBalance = async (userAddress, tokenAddress) => {
     let balance = '0x0'
 
     const call =
       tokenAddress === '0x0'
-        ? addr => getBalanceMethod([addr])
-        : tokenContract.balanceOf(d => callMethod([d]), tokenAddress)
+        ? addr => getBalanceMethod(rpcOptions, [addr])
+        : tokenContract.balanceOf(
+            d => callMethod(rpcOptions, [d]),
+            tokenAddress,
+          )
 
     try {
       balance = await call(
@@ -101,24 +107,42 @@ const fallbackBalanceTracker = async (
       )
       if (Array.isArray(balance)) balance = balance[0]
       balance = hexValue(balance)
-    } catch (err) {} // eslint-disable-line no-empty
-    return balance
+      return {userAddress, tokenAddress, ok: true, balance}
+    } catch (err) {
+      if (strictBalance) return {userAddress, tokenAddress, ok: false, err}
+      return {userAddress, tokenAddress, ok: true, balance}
+    }
   }
 
-  const entries = await Promise.all(
-    userAddresses.map(async userAddress => {
-      const tokenEntries = await Promise.all(
-        tokenAddresses.map(async tokenAddress => [
-          tokenAddress,
-          await queryBalance(userAddress, tokenAddress),
-        ]),
-      )
-
-      return [userAddress, Object.fromEntries(tokenEntries)]
-    }),
+  const results = await Promise.all(
+    userAddresses.flatMap(userAddress =>
+      tokenAddresses.map(tokenAddress =>
+        queryBalance(userAddress, tokenAddress),
+      ),
+    ),
   )
 
-  return Object.fromEntries(entries)
+  if (strictBalance) {
+    const nativeFailure = results.find(r => !r.ok && r.tokenAddress === '0x0')
+    if (nativeFailure) throw nativeFailure.err
+
+    const hasSuccess = results.some(r => r.ok)
+    if (!hasSuccess) {
+      const firstFailure = results.find(r => !r.ok)
+      if (firstFailure) throw firstFailure.err
+    }
+  }
+
+  const balanceMap = Object.fromEntries(
+    userAddresses.map(userAddress => [userAddress, {}]),
+  )
+  for (const result of results) {
+    if (result.ok) {
+      balanceMap[result.userAddress][result.tokenAddress] = result.balance
+    }
+  }
+
+  return balanceMap
 }
 
 export const main = async arg => {

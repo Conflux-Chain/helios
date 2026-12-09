@@ -36,6 +36,8 @@ export const CFX_MAINNET_NETID = 1029
 export const CFX_MAINNET_CURRENCY_SYMBOL = 'CFX'
 export const CFX_MAINNET_CURRENCY_NAME = 'Conflux'
 export const CFX_MAINNET_EXPLORER_URL = 'https://confluxscan.org'
+export const CFX_MAINNET_WCFX_ADDRESS =
+  'cfx:acg158kvr8zanb1bs048ryb6rtrhr283ma70vz70tx'
 
 export const CFX_ESPACE_MAINNET_RPC_ENDPOINT = `https://evm.confluxrpc.com/${CONFLUX_API_LIMIT_KEY}`
 export const CFX_ESPACE_MAINNET_NAME = 'Conflux eSpace'
@@ -44,6 +46,9 @@ export const CFX_ESPACE_MAINNET_NETID = 1030
 export const CFX_ESPACE_MAINNET_CURRENCY_SYMBOL = 'CFX'
 export const CFX_ESPACE_MAINNET_CURRENCY_NAME = 'Conflux'
 export const CFX_ESPACE_MAINNET_EXPLORER_URL = 'https://evm.confluxscan.org'
+// https://evmapi.confluxscan.org/api?module=contract&action=getsourcecode&address=0x14b2d3bc65e74dae1030eafd8ac30c533c976a9b
+export const CFX_ESPACE_MAINNET_WCFX_ADDRESS =
+  '0x14b2d3bc65e74dae1030eafd8ac30c533c976a9b'
 
 export const CFX_TESTNET_RPC_ENDPOINT = `https://test.confluxrpc.com/${CONFLUX_API_LIMIT_KEY}`
 export const CFX_TESTNET_NAME = 'Conflux Testnet'
@@ -52,6 +57,8 @@ export const CFX_TESTNET_NETID = 1
 export const CFX_TESTNET_CURRENCY_SYMBOL = 'CFX'
 export const CFX_TESTNET_CURRENCY_NAME = 'Conflux'
 export const CFX_TESTNET_EXPLORER_URL = 'https://testnet.confluxscan.org'
+export const CFX_TESTNET_WCFX_ADDRESS =
+  'cfxtest:achs3nehae0j6ksvy1bhrffsh1rtfrw1f6w1kzv46t'
 
 export const CFX_ESPACE_TESTNET_RPC_ENDPOINT = `https://evmtestnet.confluxrpc.com/${CONFLUX_API_LIMIT_KEY}`
 export const CFX_ESPACE_TESTNET_NAME = 'eSpace Testnet'
@@ -61,6 +68,9 @@ export const CFX_ESPACE_TESTNET_CURRENCY_SYMBOL = 'CFX'
 export const CFX_ESPACE_TESTNET_CURRENCY_NAME = 'Conflux'
 export const CFX_ESPACE_TESTNET_EXPLORER_URL =
   'https://evmtestnet.confluxscan.org'
+// https://evmapi-testnet.confluxscan.org/api?module=contract&action=getsourcecode&address=0x2ed3dddae5b2f321af0806181fbfa6d049be47d8
+export const CFX_ESPACE_TESTNET_WCFX_ADDRESS =
+  '0x2ed3dddae5b2f321af0806181fbfa6d049be47d8'
 
 export const ETH_MAINNET_RPC_ENDPOINT = `https://mainnet.infura.io/v3/${ETH_API_LIMIT_KEY}`
 export const ETH_MAINNET_NAME = 'Ethereum Mainnet'
@@ -69,6 +79,9 @@ export const ETH_MAINNET_NETID = 1
 export const ETH_MAINNET_CURRENCY_SYMBOL = 'ETH'
 export const ETH_MAINNET_CURRENCY_NAME = 'Ether'
 export const ETH_MAINNET_EXPLORER_URL = 'https://etherscan.io'
+// https://github.com/Uniswap/sdks/blob/main/sdks/sdk-core/src/entities/weth9.ts
+export const ETH_MAINNET_WETH_ADDRESS =
+  '0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2'
 
 export const ETH_ROPSTEN_RPC_ENDPOINT = `https://ropsten.infura.io/v3/${ETH_API_LIMIT_KEY}`
 export const ETH_ROPSTEN_NAME = 'Ethereum Ropsten'

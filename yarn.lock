@@ -6340,7 +6340,10 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@fluent-wallet/confluxscan-api@workspace:packages/confluxscan-api"
   dependencies:
+    "@fluent-wallet/base32-address": "workspace:*"
+    "@fluent-wallet/consts": "workspace:*"
     "@fluent-wallet/fetch-rpc": "workspace:*"
+    big.js: "npm:^5.2.2"
   languageName: unknown
   linkType: soft
 

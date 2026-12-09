@@ -10,6 +10,13 @@ const en = {
     phishingKnownRisk: 'I understand the risk',
     phishingContinueAnyway: 'Continue anyway',
 
+    // - portfolio
+    portfolioUpdating: 'Updating assets',
+    portfolioUpdatingAt: 'Updating assets, last updated at {{time}}',
+    portfolioUpdateFailed: 'Update failed',
+    portfolioUpdatedAt: 'Updated at {{time}}',
+    portfolioLastUpdatedAt: 'Last update at {{time}}',
+    portfolioRetry: 'Try again',
     // - common
     cancel: 'Cancel',
     simulate: 'Simulate',

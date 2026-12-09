@@ -33,8 +33,14 @@ import {
   CrossSpaceButton,
 } from './components'
 import {IS_DEV_MODE} from '@fluent-wallet/inner-utils'
+import {getMarketNetwork} from '@fluent-wallet/confluxscan-api/market.js'
 import {isRunningInSidePanel} from '../../utils/side-panel'
+import useHomePortfolio from '../../hooks/useHomePortfolio'
+import PortfolioTotal from './components/PortfolioTotal'
+import PortfolioRefreshStatus from './components/PortfolioRefreshStatus'
 function Home() {
+  const portfolio = useHomePortfolio()
+  const supportsMarket = Boolean(getMarketNetwork(portfolio.network))
   const {t} = useTranslation()
   const [accountStatus, setAccountStatus] = useState(false)
   const [networkStatus, setNetworkStatus] = useState(false)
@@ -141,7 +147,17 @@ function Home() {
           <CurrentAccount onOpenAccount={onOpenAccount} />
           <CurrentNetwork onOpenNetwork={() => setNetworkStatus(true)} />
         </div>
-        <div className="flex mt-3 mb-4 justify-between">
+        {supportsMarket && (
+          <>
+            <PortfolioTotal snapshot={portfolio.snapshot} />
+            <PortfolioRefreshStatus
+              status={portfolio.status}
+              quotesRefreshedAt={portfolio.snapshot.quotesRefreshedAt}
+              retry={portfolio.retry}
+            />
+          </>
+        )}
+        <div className="flex mt-1 mb-2 justify-between">
           <div className="flex">
             <Button
               id="sendBtn"
@@ -199,7 +215,10 @@ function Home() {
           )}
         </div>
       </div>
-      <HomeTokenList onOpenAddToken={() => setAddTokenStatus(true)} />
+      <HomeTokenList
+        portfolio={portfolio}
+        onOpenAddToken={() => setAddTokenStatus(true)}
+      />
       <CurrentDapp />
       <AccountList
         onClose={onCloseAccountList}
@@ -210,10 +229,13 @@ function Home() {
         onClose={() => setNetworkStatus(false)}
         open={networkStatus}
       />
-      <AddToken
-        onClose={() => setAddTokenStatus(false)}
-        open={addTokenStatus}
-      />
+      {addTokenStatus && (
+        <AddToken
+          onClose={() => setAddTokenStatus(false)}
+          open={addTokenStatus}
+          onTokensChanged={portfolio.reloadHoldings}
+        />
+      )}
       <Setting
         onClose={onCloseSetting}
         open={settingsStatus}

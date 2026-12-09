@@ -4,6 +4,9 @@
   "type": "module",
   "packageManager": "yarn@3.2.0",
   "dependencies": {
-    "@fluent-wallet/fetch-rpc": "workspace:*"
+    "@fluent-wallet/base32-address": "workspace:*",
+    "@fluent-wallet/consts": "workspace:*",
+    "@fluent-wallet/fetch-rpc": "workspace:*",
+    "big.js": "^5.2.2"
   }
 }

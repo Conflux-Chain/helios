@@ -11,6 +11,13 @@ const uk = {
     phishingKnownRisk: 'Я розумію ризик',
     phishingContinueAnyway: 'Усе одно продовжити',
 
+    // - portfolio
+    portfolioUpdating: 'Оновлення активів',
+    portfolioUpdatingAt: 'Оновлення активів, останнє оновлення о {{time}}',
+    portfolioUpdateFailed: 'Помилка оновлення',
+    portfolioUpdatedAt: 'Оновлено о {{time}}',
+    portfolioLastUpdatedAt: 'Останнє оновлення о {{time}}',
+    portfolioRetry: 'Повторити',
     // - common
     cancel: 'Відміна',
     simulate: 'Симулювати',

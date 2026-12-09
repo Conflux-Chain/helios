@@ -1,0 +1,76 @@
+import {useMemo} from 'react'
+import useSWR from 'swr'
+import {useRPCProvider} from '@fluent-wallet/use-rpc'
+import {getMarketNetwork} from '@fluent-wallet/confluxscan-api/market.js'
+import {useCurrentAddress} from './useApi'
+import usePolling from './usePolling'
+import usePortfolioQuotes from './usePortfolioQuotes'
+import {RPC_METHODS} from '../constants'
+import {
+  portfolioIdentity,
+  portfolioHoldings,
+  readPortfolioAddress,
+} from '../utils/portfolioDb'
+import {
+  holdingsSignature,
+  createPortfolioSnapshot,
+} from '../utils/tokenPortfolio'
+
+export default function useHomePortfolio() {
+  const {data: address} = useCurrentAddress()
+  const {provider} = useRPCProvider()
+  const {network} = address
+  const identity = portfolioIdentity(address)
+  const {data, error, mutate} = useSWR(
+    identity && provider ? ['homePortfolio', identity] : null,
+    () => readPortfolioAddress(provider, address.eid),
+    {refreshInterval: 0, onError: () => {}},
+  )
+  const holdings = useMemo(
+    () => portfolioHoldings(data, network),
+    [data, network],
+  )
+  const tokenSet = useMemo(() => holdingsSignature(holdings), [holdings])
+  const marketNetwork = getMarketNetwork(network)
+  const ready = Boolean(identity && data && provider)
+  // Quantity changes revalue the snapshot without restarting either poll.
+  const pollKey = useMemo(
+    () => (ready ? [identity, provider, marketNetwork, tokenSet] : null),
+    [ready, identity, provider, marketNetwork, tokenSet],
+  )
+  const refreshBalances = usePolling(pollKey, 3000, async isCurrent => {
+    try {
+      await provider.request({
+        method: RPC_METHODS.WALLETDB_REFETCH_BALANCE,
+        networkName: network.name,
+        params: {strict: true},
+      })
+    } catch {
+      // The DB still has the last saved balances and any changes to watched tokens.
+    }
+    if (isCurrent()) await mutate()
+  })
+  const {
+    quotes,
+    quotesRefreshedAt,
+    status: quoteStatus,
+    refresh: refreshQuotes,
+  } = usePortfolioQuotes(marketNetwork ? pollKey : null, network, holdings)
+  const snapshot = useMemo(
+    () =>
+      createPortfolioSnapshot({
+        holdings,
+        market: quotes,
+        quotesRefreshedAt,
+      }),
+    [holdings, quotes, quotesRefreshedAt],
+  )
+  return {
+    snapshot,
+    status: ready ? quoteStatus : !data && error ? 'error' : 'loading',
+    network,
+    reloadHoldings: () => mutate(),
+    retry: () =>
+      ready ? Promise.all([refreshBalances(), refreshQuotes()]) : mutate(),
+  }
+}

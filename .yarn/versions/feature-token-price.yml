@@ -1,0 +1,42 @@
+releases:
+  "@fluent-wallet/confluxscan-api": patch
+  "@fluent-wallet/consts": patch
+  "@fluent-wallet/db": patch
+  "@fluent-wallet/wallet_get-balance": patch
+  "@fluent-wallet/wallet_refetch-balance": patch
+  browser-extension: patch
+  helios-background: patch
+  helios-popup: patch
+
+declined:
+  - "@fluent-wallet/account"
+  - "@fluent-wallet/addr-by-network"
+  - "@fluent-wallet/base32-address"
+  - "@fluent-wallet/cfx_gas-price"
+  - "@fluent-wallet/contract-method-name"
+  - "@fluent-wallet/detect-address-type"
+  - "@fluent-wallet/eip-5792"
+  - "@fluent-wallet/estimate-tx"
+  - "@fluent-wallet/eth_sign-transaction"
+  - "@fluent-wallet/rpc-engine"
+  - "@fluent-wallet/shorten-address"
+  - "@fluent-wallet/spec"
+  - "@fluent-wallet/tx-history-checker"
+  - "@fluent-wallet/wallet_add-network"
+  - "@fluent-wallet/wallet_add-vault"
+  - "@fluent-wallet/wallet_export-account-group"
+  - "@fluent-wallet/wallet_get-capabilities"
+  - "@fluent-wallet/wallet_get-eip7702-account-states"
+  - "@fluent-wallet/wallet_get-side-panel-enabled"
+  - "@fluent-wallet/wallet_get-user-operation-nonce-state"
+  - "@fluent-wallet/wallet_handle-user-operation"
+  - "@fluent-wallet/wallet_prepare-sponsorship"
+  - "@fluent-wallet/wallet_prepare-user-operation"
+  - "@fluent-wallet/wallet_refetch-tx-list"
+  - "@fluent-wallet/wallet_send-calls"
+  - "@fluent-wallet/wallet_send-transaction"
+  - "@fluent-wallet/wallet_send-transaction-with-action"
+  - "@fluent-wallet/wallet_send-user-operation"
+  - "@fluent-wallet/wallet_set-side-panel-enabled"
+  - "@fluent-wallet/wallet_submit-call-bundle"
+  - helios

@@ -20,7 +20,6 @@ import {
 } from '../../../components'
 import {DEFAULT_TOKEN_URL, RPC_METHODS} from '../../../constants'
 import {
-  useDbRefetchBalance,
   useCurrentAddress,
   useCurrentAddressTokens,
   useCurrentNetworkTokens,
@@ -28,12 +27,11 @@ import {
   useValidate20Token,
 } from '../../../hooks/useApi'
 import useLoading from '../../../hooks/useLoading'
-import {useFetchAddressNameInfos} from '../../../hooks/useNameInfoStore'
 import {request, validateAddress} from '../../../utils'
 
 const {WALLET_WATCH_ASSET, WALLET_UNWATCH_ASSET} = RPC_METHODS
 
-function AddToken({onClose, open}) {
+function AddToken({onClose, open, onTokensChanged}) {
   const {t} = useTranslation()
   const [searchContent, setSearchContent] = useState('')
   const [showDeleteButtonTokenId, setShowDeleteButtonTokenId] = useState('')
@@ -42,7 +40,6 @@ function AddToken({onClose, open}) {
   const {setLoading} = useLoading()
   const [debouncedSearchContent, setDebouncedSearchContent] =
     useState(searchContent)
-  const [mutateAddrTokenBalance] = useDbRefetchBalance()
 
   useDebounce(
     () => {
@@ -57,13 +54,8 @@ function AddToken({onClose, open}) {
   } = useCurrentAddress()
 
   const {netId} = network
-  const {
-    data: networkTokens,
-    tokenAddresses,
-    mutate: mutateNetworkTokens,
-  } = useCurrentNetworkTokens({
-    fuzzy: debouncedSearchContent || null,
-  })
+  const {data: networkTokens, mutate: mutateNetworkTokens} =
+    useCurrentNetworkTokens({fuzzy: debouncedSearchContent || null})
 
   const {data: addressTokens, mutate: mutateAddressTokens} =
     useCurrentAddressTokens()
@@ -84,16 +76,6 @@ function AddToken({onClose, open}) {
 
   const tokenList =
     builtinTokens || (other20Token.valid && [[other20Token, false]]) || null
-
-  useFetchAddressNameInfos({
-    network,
-    addresses: builtinTokens
-      ? tokenAddresses
-      : other20Token.valid
-      ? [other20Token.address]
-      : [],
-    autoFetch: open,
-  })
 
   const onAddToken = async token => {
     let params
@@ -135,11 +117,9 @@ function AddToken({onClose, open}) {
       setLoading(true)
       setMaskClosable(false)
       clickMethod(token)
-        .then(() => {
-          mutateAddrTokenBalance().then(() => {
-            mutateNetworkTokens()
-            mutateAddressTokens()
-          })
+        .then(async () => {
+          await Promise.all([mutateNetworkTokens(), mutateAddressTokens()])
+          onTokensChanged?.()
         })
         .catch(e => {
           Message.error({
@@ -176,13 +156,13 @@ function AddToken({onClose, open}) {
               <TokenList>
                 {tokenList.map(([token, added], index) => (
                   <TokenItem
-                    autoFetchNameInfo={false}
                     key={index}
                     index={index}
                     token={token}
                     maxWidth={135}
                     maxWidthStyle="max-w-[135px]"
                     id={`tokenItem-${token}`}
+                    autoFetchNameInfo={!builtinTokens}
                     onMouseEnter={() =>
                       added &&
                       isNumber(token) &&
@@ -223,6 +203,7 @@ function AddToken({onClose, open}) {
 AddToken.propTypes = {
   onClose: PropTypes.func.isRequired,
   open: PropTypes.bool.isRequired,
+  onTokensChanged: PropTypes.func,
 }
 
 export default AddToken
