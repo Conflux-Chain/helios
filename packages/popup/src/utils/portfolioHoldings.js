@@ -1,5 +1,7 @@
 import {
   getMarketNetwork,
+  getMarketNetworkKey,
+  normalizeChainId,
   normalizeMarketAddress,
 } from '@fluent-wallet/confluxscan-api/market.js'
 import {PORTFOLIO_USD_TOKENS} from '../constants/portfolio.js'
@@ -43,8 +45,8 @@ export function getPortfolioIdentity(address) {
   const {network, eid, value} = address ?? {}
   if (!eid || !value || !network?.eid) return null
   return `${network.type}:${network.netId}:${
-    network.eid
-  }:${eid}:${value.toLowerCase()}`
+    normalizeChainId(network.chainId) ?? ''
+  }:${network.eid}:${eid}:${value.toLowerCase()}`
 }
 
 function normalizedTokenAddress(network, address) {
@@ -64,7 +66,7 @@ export function buildPortfolioHoldings(address, network) {
   }
   const market = getMarketNetwork(network)
   const usdTokens = market
-    ? PORTFOLIO_USD_TOKENS[`${network.type}:${network.netId}`] ?? []
+    ? PORTFOLIO_USD_TOKENS[getMarketNetworkKey(network)] ?? []
     : []
   const tokenHoldings = new Map()
   for (const token of address?.token ?? []) {

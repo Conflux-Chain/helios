@@ -14,14 +14,16 @@ export default function usePortfolioQuotes({
   const [result, setResult] = useState(null)
   const current =
     cacheKey != null && result?.cacheKey === cacheKey ? result : null
+  const setStatus = status =>
+    setResult(previous => ({
+      ...(previous?.cacheKey === cacheKey ? previous : {cacheKey}),
+      status,
+    }))
   const refresh = usePolling(
     pollKey,
     QUOTE_POLL_INTERVAL_MS,
     async isCurrent => {
-      setResult(previous => ({
-        ...(previous?.cacheKey === cacheKey ? previous : {cacheKey}),
-        status: 'loading',
-      }))
+      setStatus('loading')
       try {
         const contracts = holdings
           .map(({quoteContract}) => quoteContract)
@@ -35,11 +37,7 @@ export default function usePortfolioQuotes({
             status: 'success',
           })
       } catch {
-        if (isCurrent())
-          setResult(previous => ({
-            ...(previous?.cacheKey === cacheKey ? previous : {cacheKey}),
-            status: 'error',
-          }))
+        if (isCurrent()) setStatus('error')
       }
     },
   )

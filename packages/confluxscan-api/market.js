@@ -38,15 +38,23 @@ export const TOKEN_MARKET_NETWORKS = {
   },
 }
 
+export function normalizeChainId(chainId) {
+  if (typeof chainId !== 'string') return null
+  return chainId.toLowerCase().replace(/^0x0+(?=[\da-f])/, '0x')
+}
+
+export function getMarketNetworkKey(network) {
+  if (!network?.type || !Number.isSafeInteger(network?.netId)) return null
+  return `${network.type}:${network.netId}`
+}
+
 export function getMarketNetwork(network) {
-  if (!Number.isSafeInteger(network?.netId)) return
-  const {type, netId, chainId} = network
-  const market = TOKEN_MARKET_NETWORKS[`${type}:${netId}`]
-  if (!market || typeof chainId !== 'string') return
-  const normalizedChainId = chainId
-    .toLowerCase()
-    .replace(/^0x0+(?=[\da-f])/, '0x')
-  return normalizedChainId === market.chainId ? market : undefined
+  const networkKey = getMarketNetworkKey(network)
+  const market = networkKey && TOKEN_MARKET_NETWORKS[networkKey]
+  if (!market) return
+  return normalizeChainId(network.chainId) === market.chainId
+    ? market
+    : undefined
 }
 
 const HEX_ADDRESS_RE = /^0x[\da-f]{40}$/i
@@ -109,7 +117,7 @@ async function reserveRequest(queueKey) {
 }
 
 function getBatch(network, contracts) {
-  const networkKey = `${network.type}:${network.netId}`
+  const networkKey = getMarketNetworkKey(network)
   const key = `${networkKey}:${contracts.join(',')}`
   if (pending.has(key)) return pending.get(key)
   const promise = (async () => {

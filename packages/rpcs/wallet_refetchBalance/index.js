@@ -65,7 +65,7 @@ export const main = async ({
         network,
         networkName: network.name,
         errorFallThrough: true,
-        strictBalance: Boolean(params?.strict),
+        strict: Boolean(params?.strict),
       },
       {users, tokens},
     )

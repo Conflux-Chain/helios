@@ -15,6 +15,14 @@ export default function HomeTokenItem({holding, index}) {
     valueUSD !== null && quantity !== null && new Big(quantity).gt(0)
   const {colorClassName, percentSuffix} = getChangeDisplay(changePercent24h)
   const isImgUrl = useCheckImage(logoURI)
+  const amountText = (
+    <Text
+      text={formatPortfolioAmount(holding)}
+      placeholderAnimation
+      as="div"
+      className="leading-[18px]"
+    />
+  )
   return (
     <div
       className="w-full h-[58px] flex items-center gap-2 shrink-0 px-3"
@@ -42,18 +50,13 @@ export default function HomeTokenItem({holding, index}) {
       <div className="flex flex-col items-end min-w-0 max-w-[65%]">
         <div className="display-balance-container flex text-gray-80 font-mono font-normal items-center max-w-full">
           <div className="text-ellipsis relative max-w-full">
-            <Tooltip
-              content={`${
-                quantity === null ? '' : `${quantity} ${symbol ?? ''}`
-              }`}
-            >
-              <Text
-                text={formatPortfolioAmount(holding)}
-                placeholderAnimation
-                as="div"
-                className="leading-[18px]"
-              />
-            </Tooltip>
+            {quantity === null ? (
+              amountText
+            ) : (
+              <Tooltip content={`${quantity} ${symbol ?? ''}`}>
+                {amountText}
+              </Tooltip>
+            )}
           </div>
         </div>
         {showValue && (

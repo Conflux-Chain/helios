@@ -22,6 +22,7 @@ import {RPC_METHODS, ROUTES} from '../../../constants'
 
 const {WALLET_SET_CURRENT_ACCOUNT, WALLETDB_REFETCH_BALANCE} = RPC_METHODS
 const {SELECT_CREATE_TYPE} = ROUTES
+const ACCOUNT_BALANCE_POLL_INTERVAL_MS = 30_000
 
 function AccountCardContent({
   searchedAccountGroup,
@@ -139,17 +140,24 @@ function AccountList({onClose, open, accountsAnimate = true}) {
     return [provider, currentNetworkId, currentNetworkName]
   }, [open, provider, currentNetworkId, currentNetworkName])
 
-  usePolling(balancePollKey, 30_000, async isCurrent => {
-    await provider.request({
-      method: WALLETDB_REFETCH_BALANCE,
-      networkName: currentNetworkName,
-      params: {type: 'all', nativeOnly: true, strict: true},
-    })
-    if (!isCurrent()) return
+  usePolling(
+    balancePollKey,
+    ACCOUNT_BALANCE_POLL_INTERVAL_MS,
+    async isCurrent => {
+      await provider.request({
+        method: WALLETDB_REFETCH_BALANCE,
+        networkName: currentNetworkName,
+        params: {type: 'all', nativeOnly: true, strict: true},
+      })
+      if (!isCurrent()) return
 
-    setRefreshDataStatus(current => !current)
-    await Promise.allSettled([refreshCurrentAddress(), refreshAccountGroups()])
-  })
+      setRefreshDataStatus(current => !current)
+      await Promise.allSettled([
+        refreshCurrentAddress(),
+        refreshAccountGroups(),
+      ])
+    },
+  )
 
   const onChangeAccount = async accountId => {
     try {

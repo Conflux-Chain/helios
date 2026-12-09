@@ -1,5 +1,8 @@
 import {Big} from '@fluent-wallet/data-format'
 
+// Homepage portfolio formatting uses thousands grouping, 2-decimal precision for
+// listed USD stablecoins, and signed USD/percentage strings, which differ from
+// the general balance helpers in @fluent-wallet/data-format.
 const USD_TOKEN_PRECISION = 2
 const DEFAULT_TOKEN_PRECISION = 6
 const MIN_DISPLAY_CHANGE_PERCENT = '0.1'

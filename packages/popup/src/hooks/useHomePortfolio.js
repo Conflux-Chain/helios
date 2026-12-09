@@ -10,7 +10,7 @@ import {
   getPortfolioIdentity,
   buildPortfolioHoldings,
   readPortfolioAddress,
-} from '../utils/portfolioDb'
+} from '../utils/portfolioHoldings'
 import {
   holdingsSignature,
   createPortfolioSnapshot,
@@ -37,13 +37,11 @@ export default function useHomePortfolio() {
   const ready = Boolean(identity && data && provider)
   // Cache quotes per account and market network so token-list edits refresh
   // quotes without clearing existing prices back to a skeleton.
-  const quoteCacheKey =
-    ready && marketNetwork ? `${identity}:${marketNetwork.chainId}` : null
+  const quoteCacheKey = ready && marketNetwork ? identity : null
   // Quantity changes revalue the snapshot without restarting either poll.
-  // marketNetwork is included because identity omits chainId.
   const pollKey = useMemo(
-    () => (ready ? [identity, provider, marketNetwork, tokenSignature] : null),
-    [ready, identity, provider, marketNetwork, tokenSignature],
+    () => (ready ? [identity, provider, tokenSignature] : null),
+    [ready, identity, provider, tokenSignature],
   )
   const refreshBalances = usePolling(
     pollKey,
@@ -86,6 +84,8 @@ export default function useHomePortfolio() {
     status: ready ? quoteStatus : !data && error ? 'error' : 'loading',
     network,
     supportsMarket: Boolean(marketNetwork),
+    // Mutating local holdings updates tokenSignature -> pollKey, which restarts
+    // both balance and quote polling automatically after token-list edits.
     reloadHoldings: () => mutate(),
     retry: () =>
       ready ? Promise.all([refreshBalances(), refreshQuotes()]) : mutate(),

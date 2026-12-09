@@ -2,12 +2,12 @@ import {describe, expect, it} from 'vitest'
 import {decode, encode} from '@fluent-wallet/base32-address'
 import {getMarketNetwork} from '@fluent-wallet/confluxscan-api/market.js'
 import {PORTFOLIO_USD_TOKENS} from '../constants/portfolio.js'
-import {buildPortfolioHoldings, getPortfolioIdentity} from './portfolioDb'
+import {buildPortfolioHoldings, getPortfolioIdentity} from './portfolioHoldings'
 
 const core = {type: 'cfx', netId: 1029, chainId: '0x405'}
 const espace = {type: 'eth', netId: 1030, chainId: '0x406'}
 
-describe('portfolio database', () => {
+describe('portfolio holdings', () => {
   it('prefers a cached balance and then the lowest token ID across Core aliases', () => {
     const contract = getMarketNetwork(core).wrappedNative
     const hex = decode(contract).hexAddress
@@ -73,13 +73,30 @@ describe('portfolio database', () => {
     ])
   })
 
-  it('keys the address by network, entity ID and normalized address', () => {
+  it('keys the address by network, normalized chainId, entity ID and address', () => {
+    const base = {
+      eid: 1,
+      value: '0xABC',
+      network: {...espace, eid: 3},
+    }
+    expect(getPortfolioIdentity(base)).toBe('eth:1030:0x406:3:1:0xabc')
     expect(
       getPortfolioIdentity({
-        eid: 1,
-        value: '0xABC',
-        network: {...espace, eid: 3},
+        ...base,
+        network: {...espace, eid: 3, chainId: '0X00406'},
       }),
-    ).toBe('eth:1030:3:1:0xabc')
+    ).toBe('eth:1030:0x406:3:1:0xabc')
+    expect(
+      getPortfolioIdentity({
+        ...base,
+        network: {...espace, eid: 3, chainId: '0x539'},
+      }),
+    ).toBe('eth:1030:0x539:3:1:0xabc')
+    expect(
+      getPortfolioIdentity({
+        ...base,
+        network: {type: 'eth', netId: 1030, eid: 3},
+      }),
+    ).toBe('eth:1030::3:1:0xabc')
   })
 })

@@ -79,14 +79,14 @@ const fallbackBalanceTracker = async (
     rpcs: {cfx_getBalance, eth_getBalance},
     params: {users, tokens},
     network: {type},
-    strictBalance,
+    strict,
   },
 ) => {
   const getBalanceMethod = type === 'cfx' ? cfx_getBalance : eth_getBalance
   const userAddresses = [...new Set(users.map(user => user.toLowerCase()))]
   const tokenAddresses = [...new Set(tokens.map(token => token.toLowerCase()))]
   // Strict refreshes intercept node errors to handle failures per asset.
-  const rpcOptions = {errorFallThrough: strictBalance === true}
+  const rpcOptions = {errorFallThrough: strict === true}
 
   const queryBalance = async (userAddress, tokenAddress) => {
     let balance = '0x0'
@@ -109,7 +109,7 @@ const fallbackBalanceTracker = async (
       balance = hexValue(balance)
       return {userAddress, tokenAddress, ok: true, balance}
     } catch (err) {
-      if (strictBalance) return {userAddress, tokenAddress, ok: false, err}
+      if (strict) return {userAddress, tokenAddress, ok: false, err}
       return {userAddress, tokenAddress, ok: true, balance}
     }
   }
@@ -122,7 +122,7 @@ const fallbackBalanceTracker = async (
     ),
   )
 
-  if (strictBalance) {
+  if (strict) {
     const nativeFailure = results.find(r => !r.ok && r.tokenAddress === '0x0')
     if (nativeFailure) throw nativeFailure.err
 

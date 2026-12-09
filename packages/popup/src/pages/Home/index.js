@@ -31,12 +31,12 @@ import {
   AddToken,
   Setting,
   CrossSpaceButton,
+  PortfolioTotal,
+  PortfolioRefreshStatus,
 } from './components'
 import {IS_DEV_MODE} from '@fluent-wallet/inner-utils'
 import {isRunningInSidePanel} from '../../utils/side-panel'
 import useHomePortfolio from '../../hooks/useHomePortfolio'
-import PortfolioTotal from './components/PortfolioTotal'
-import PortfolioRefreshStatus from './components/PortfolioRefreshStatus'
 function Home() {
   const portfolio = useHomePortfolio()
   const {t} = useTranslation()
@@ -214,7 +214,7 @@ function Home() {
         </div>
       </div>
       <HomeTokenList
-        portfolio={portfolio}
+        holdings={portfolio.snapshot.holdings}
         onOpenAddToken={() => setAddTokenStatus(true)}
       />
       <CurrentDapp />

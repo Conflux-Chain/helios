@@ -27,7 +27,7 @@ it('passes the native-only drawer scope to the db and persists its strict balanc
   })
   expect(input.rpcs.wallet_getBalance).toHaveBeenCalledWith(
     expect.objectContaining({
-      strictBalance: true,
+      strict: true,
       errorFallThrough: true,
       networkName: 'Core',
     }),

@@ -27,7 +27,7 @@ function strictQuery(
     params: {users: [user], tokens},
     rpcs: {[`${type}_getBalance`]: getBalance, [`${type}_call`]: call},
     Err: {InvalidParams: message => new Error(message)},
-    strictBalance: true,
+    strict: true,
   })
 }
 

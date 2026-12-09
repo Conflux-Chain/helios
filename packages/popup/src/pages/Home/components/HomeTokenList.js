@@ -4,7 +4,7 @@ import {PlusOutlined} from '@fluent-wallet/component-icons'
 import {WrapIcon, TokenList} from '../../../components'
 import HomeTokenItem from './HomeTokenItem'
 
-function HomeTokenList({onOpenAddToken, portfolio}) {
+function HomeTokenList({onOpenAddToken, holdings}) {
   const {t} = useTranslation()
 
   return (
@@ -22,7 +22,7 @@ function HomeTokenList({onOpenAddToken, portfolio}) {
         </WrapIcon>
       </span>
       <TokenList>
-        {portfolio.snapshot.holdings.map((holding, index) => (
+        {holdings.map((holding, index) => (
           <HomeTokenItem key={holding.id} holding={holding} index={index} />
         ))}
       </TokenList>
@@ -31,7 +31,7 @@ function HomeTokenList({onOpenAddToken, portfolio}) {
 }
 HomeTokenList.propTypes = {
   onOpenAddToken: PropTypes.func.isRequired,
-  portfolio: PropTypes.object.isRequired,
+  holdings: PropTypes.arrayOf(PropTypes.object).isRequired,
 }
 
 export default HomeTokenList
