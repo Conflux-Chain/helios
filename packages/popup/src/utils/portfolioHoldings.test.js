@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 import {decode, encode} from '@fluent-wallet/base32-address'
-import {getMarketNetwork} from '@fluent-wallet/confluxscan-api/market.js'
+import {getMarketNetwork} from './portfolioMarket.js'
 import {PORTFOLIO_USD_TOKENS} from '../constants/portfolio.js'
 import {buildPortfolioHoldings, getPortfolioIdentity} from './portfolioHoldings'
 

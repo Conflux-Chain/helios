@@ -3,7 +3,7 @@ import {
   getMarketNetworkKey,
   normalizeChainId,
   normalizeMarketAddress,
-} from '@fluent-wallet/confluxscan-api/market.js'
+} from './portfolioMarket.js'
 import {PORTFOLIO_USD_TOKENS} from '../constants/portfolio.js'
 import {
   QUERY_ADDRESS,

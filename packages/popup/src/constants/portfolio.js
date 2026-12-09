@@ -2,7 +2,7 @@ import {
   CFX_MAINNET_NETID,
   CFX_ESPACE_MAINNET_NETID,
 } from '@fluent-wallet/consts'
-import {getMarketNetworkKey} from '@fluent-wallet/confluxscan-api/market.js'
+import {getMarketNetworkKey} from '../utils/portfolioMarket.js'
 
 // Mainnet USD token contracts displayed with 2-decimal precision on the homepage.
 // Looked up only after getMarketNetwork(network) validates type, netId, and chainId.

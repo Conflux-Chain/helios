@@ -1,4 +1,4 @@
-import Big from 'big.js'
+import {Big} from '@fluent-wallet/data-format'
 import {decode, encode} from '@fluent-wallet/base32-address'
 import {
   CFX_MAINNET_CHAINID,
@@ -14,8 +14,7 @@ import {
   CFX_ESPACE_TESTNET_NETID,
   CFX_ESPACE_TESTNET_WCFX_ADDRESS,
 } from '@fluent-wallet/consts'
-import {fetch} from './fetcher.js'
-import {getURL} from './utils.js'
+import {getTokenInfos} from '@fluent-wallet/confluxscan-api/token.js'
 
 // Core and Ethereum can share a netId. A custom EVM chain can also reuse
 // eSpace's netId while reporting a different eth_chainId.
@@ -59,7 +58,6 @@ export function getMarketNetwork(network) {
 
 const HEX_ADDRESS_RE = /^0x[\da-f]{40}$/i
 const REQUEST_MIN_INTERVAL_MS = 250
-const REQUEST_TIMEOUT_MS = 10_000
 const MAX_CONTRACTS_PER_BATCH = 30
 
 export function normalizeMarketAddress(network, address) {
@@ -122,15 +120,10 @@ function getBatch(network, contracts) {
   if (pending.has(key)) return pending.get(key)
   const promise = (async () => {
     await reserveRequest(networkKey)
-    const res = await fetch(getURL(network.netId, 'token/tokeninfos'), {
-      searchParams: {contracts: contracts.join(',')},
-      timeout: REQUEST_TIMEOUT_MS,
-      retry: 0,
-    }).json()
-    const core = network.type === 'cfx'
-    const rows = core ? res.data : res.result
-    if ((core ? res.code !== 0 : res.status !== '1') || !Array.isArray(rows))
-      throw new Error(res.message || 'Failed to fetch token market data')
+    const rows = await getTokenInfos({
+      networkId: network.netId,
+      contracts,
+    })
 
     const requestedContracts = new Set(contracts)
     const result = {}

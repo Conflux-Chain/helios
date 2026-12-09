@@ -1,14 +1,16 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import {encode, decode} from '@fluent-wallet/base32-address'
-import {CFX_SCAN_API_ENDPOINTS} from '@fluent-wallet/consts'
-import {fetch} from './fetcher.js'
+import {getTokenInfos} from '@fluent-wallet/confluxscan-api/token.js'
 import {
   getTokenMarketData,
   getMarketNetwork,
   normalizeMarketAddress,
-} from './market.js'
+} from './portfolioMarket.js'
 
-vi.mock('./fetcher.js', () => ({fetch: vi.fn()}))
+vi.mock('@fluent-wallet/confluxscan-api/token.js', () => ({
+  getTokenInfos: vi.fn(),
+}))
+
 const core = {type: 'cfx', netId: 1029, chainId: '0x405'}
 const coreTestnet = {type: 'cfx', netId: 1, chainId: '0x1'}
 const espace = {type: 'eth', netId: 1030, chainId: '0x406'}
@@ -20,20 +22,16 @@ function makeContracts(count) {
   )
 }
 
-function mockResponse(response) {
-  fetch.mockReturnValue({json: async () => response})
-}
-
 beforeEach(() => {
   vi.useFakeTimers()
-  fetch.mockReset()
+  getTokenInfos.mockReset()
 })
 afterEach(async () => {
   await vi.runAllTimersAsync()
   vi.useRealTimers()
 })
 
-describe('Scan market adapter', () => {
+describe('portfolioMarket', () => {
   it.each([
     {network: core, contract: 'cfx:acg158kvr8zanb1bs048ryb6rtrhr283ma70vz70tx'},
     {
@@ -49,20 +47,15 @@ describe('Scan market adapter', () => {
         priceChange24h: 5.2,
         priceUpdatedAt: '2026-12-01T07:26:40.000Z',
       }
-      const rows = [row, {contract: 'invalid'}]
-      mockResponse(
-        network.type === 'cfx'
-          ? {code: 0, data: rows}
-          : {status: '1', result: rows},
-      )
+      getTokenInfos.mockResolvedValue([row, {contract: 'invalid'}])
       const result = await getTokenMarketData({
         network,
         contracts: [null, getMarketNetwork(network).wrappedNative, '0x1234'],
       })
-      expect(fetch).toHaveBeenCalledExactlyOnceWith(
-        `${CFX_SCAN_API_ENDPOINTS[network.netId]}token/tokeninfos`,
-        expect.objectContaining({searchParams: {contracts: contract}}),
-      )
+      expect(getTokenInfos).toHaveBeenCalledExactlyOnceWith({
+        networkId: network.netId,
+        contracts: [contract],
+      })
       expect(result).toEqual({
         [contract]: {
           price: '0.03376000001',
@@ -78,18 +71,17 @@ describe('Scan market adapter', () => {
     const hex = decode(contract).hexAddress
     const verbose = encode(hex, coreTestnet.netId, true)
     expect(normalizeMarketAddress(coreTestnet, verbose)).toBe(contract)
-    mockResponse({
-      code: 0,
-      data: [{contract: hex.toUpperCase(), priceInUSDT: '2'}],
-    })
+    getTokenInfos.mockResolvedValue([
+      {contract: hex.toUpperCase(), priceInUSDT: '2'},
+    ])
     const result = await getTokenMarketData({
       network: coreTestnet,
       contracts: [hex, hex.toUpperCase(), contract, verbose],
     })
-    expect(fetch).toHaveBeenCalledExactlyOnceWith(
-      expect.any(String),
-      expect.objectContaining({searchParams: {contracts: contract}}),
-    )
+    expect(getTokenInfos).toHaveBeenCalledExactlyOnceWith({
+      networkId: coreTestnet.netId,
+      contracts: [contract],
+    })
     expect(result).toEqual({
       [contract]: {price: '2', changePercent24h: null, quotedAt: null},
     })
@@ -104,21 +96,16 @@ describe('Scan market adapter', () => {
       encode(userAddress, core.netId),
     ]
     expect(await getTokenMarketData({network: core, contracts})).toEqual({})
-    expect(fetch).not.toHaveBeenCalled()
+    expect(getTokenInfos).not.toHaveBeenCalled()
   })
 
   it('shares batches of up to 30 contracts regardless of input order', async () => {
     const contracts = makeContracts(31)
     const firstBatch = contracts.slice(0, 30)
     const last = contracts[30]
-    fetch.mockImplementation((_, {searchParams}) => ({
-      json: async () => ({
-        status: '1',
-        result: searchParams.contracts
-          .split(',')
-          .map(contract => ({contract, priceInUSDT: '2'})),
-      }),
-    }))
+    getTokenInfos.mockImplementation(async ({contracts: batch}) =>
+      batch.map(contract => ({contract, priceInUSDT: '2'})),
+    )
 
     const reordered = getTokenMarketData({
       network: espace,
@@ -126,9 +113,10 @@ describe('Scan market adapter', () => {
     })
     const ordered = getTokenMarketData({network: espace, contracts})
     await vi.runAllTimersAsync()
-    expect(
-      fetch.mock.calls.map(([, opts]) => opts.searchParams.contracts),
-    ).toEqual([firstBatch.join(','), last])
+    expect(getTokenInfos.mock.calls.map(([arg]) => arg.contracts)).toEqual([
+      firstBatch,
+      [last],
+    ])
     const quotes = await ordered
     expect(Object.keys(quotes).sort()).toEqual(contracts)
     expect(await reordered).toEqual(quotes)
@@ -141,7 +129,7 @@ describe('Scan market adapter', () => {
     const response = new Promise(resolve => {
       finishBatch = resolve
     })
-    fetch.mockReturnValue({json: () => response})
+    getTokenInfos.mockReturnValue(response)
 
     let selected = true
     const previous = getTokenMarketData({
@@ -150,17 +138,14 @@ describe('Scan market adapter', () => {
       isCurrent: () => selected,
     })
     await vi.advanceTimersByTimeAsync(0)
-    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(getTokenInfos).toHaveBeenCalledTimes(1)
     selected = false
     const current = getTokenMarketData({network: espace, contracts: firstBatch})
     const aborted = expect(previous).rejects.toMatchObject({name: 'AbortError'})
-    finishBatch({
-      status: '1',
-      result: firstBatch.map(contract => ({contract, priceInUSDT: '2'})),
-    })
+    finishBatch(firstBatch.map(contract => ({contract, priceInUSDT: '2'})))
     await vi.runAllTimersAsync()
 
-    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(getTokenInfos).toHaveBeenCalledTimes(1)
     await aborted
     expect(Object.keys(await current)).toEqual(firstBatch)
   })
@@ -181,10 +166,9 @@ describe('Scan market adapter', () => {
       [{priceInUSDT: '1', priceChange24h: '3', error: 'no quote'}, null, '3'],
     ]
     const contracts = makeContracts(cases.length)
-    mockResponse({
-      status: '1',
-      result: cases.map(([row], i) => ({contract: contracts[i], ...row})),
-    })
+    getTokenInfos.mockResolvedValue(
+      cases.map(([row], i) => ({contract: contracts[i], ...row})),
+    )
     const quotes = await getTokenMarketData({network: espace, contracts})
     cases.forEach(([, price, changePercent24h], i) => {
       expect(quotes[contracts[i]]).toEqual({
@@ -195,24 +179,8 @@ describe('Scan market adapter', () => {
     })
   })
 
-  it.each([
-    {network: core, response: {code: 1, data: []}},
-    {network: espace, response: {status: '0', result: []}},
-  ])(
-    'propagates API errors on $network.type:$network.netId',
-    async ({network, response}) => {
-      const contracts = [getMarketNetwork(network).wrappedNative]
-      mockResponse({...response, message: 'rate limited'})
-      await expect(getTokenMarketData({network, contracts})).rejects.toThrow(
-        'rate limited',
-      )
-    },
-  )
-
-  it('propagates transport errors', async () => {
-    fetch.mockReturnValue({
-      json: vi.fn().mockRejectedValue(new Error('offline')),
-    })
+  it('propagates API and transport errors', async () => {
+    getTokenInfos.mockRejectedValue(new Error('offline'))
     const contracts = [getMarketNetwork(espace).wrappedNative]
     await expect(
       getTokenMarketData({network: espace, contracts}),
@@ -226,7 +194,7 @@ describe('Scan market adapter', () => {
   ])('skips quotes on $type:$netId with chainId $chainId', async network => {
     const contracts = ['0x8d7df9316faa0586e175b5e6d03c6bda76e3d950']
     expect(await getTokenMarketData({network, contracts})).toEqual({})
-    expect(fetch).not.toHaveBeenCalled()
+    expect(getTokenInfos).not.toHaveBeenCalled()
     expect(getMarketNetwork(network)).toBeUndefined()
   })
 })

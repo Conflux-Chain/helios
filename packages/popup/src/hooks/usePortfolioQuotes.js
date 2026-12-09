@@ -1,5 +1,5 @@
 import {useEffect, useState} from 'react'
-import {getTokenMarketData} from '@fluent-wallet/confluxscan-api/market.js'
+import {getTokenMarketData} from '../utils/portfolioMarket'
 import usePolling from './usePolling'
 
 const QUOTE_POLL_INTERVAL_MS = 60_000
