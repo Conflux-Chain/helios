@@ -1,6 +1,7 @@
 releases:
   "@fluent-wallet/confluxscan-api": patch
   "@fluent-wallet/consts": patch
+  "@fluent-wallet/data-format": patch
   "@fluent-wallet/db": patch
   "@fluent-wallet/wallet_get-balance": patch
   "@fluent-wallet/wallet_refetch-balance": patch
