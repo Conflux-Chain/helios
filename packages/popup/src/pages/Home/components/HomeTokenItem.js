@@ -1,5 +1,4 @@
 import PropTypes from 'prop-types'
-import {Big} from '@fluent-wallet/data-format'
 import Text from '../../../components/Text'
 import {
   formatPortfolioAmount,
@@ -11,8 +10,7 @@ import Tooltip from '@fluent-wallet/component-tooltip'
 
 export default function HomeTokenItem({holding, index}) {
   const {symbol, name, logoURI, quantity, valueUSD, changePercent24h} = holding
-  const showValue =
-    valueUSD !== null && quantity !== null && new Big(quantity).gt(0)
+  const showValue = valueUSD !== null && quantity !== '0'
   const {colorClassName, percentSuffix} = getChangeDisplay(changePercent24h)
   const isImgUrl = useCheckImage(logoURI)
   const amountText = (

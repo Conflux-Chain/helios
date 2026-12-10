@@ -23,7 +23,7 @@ export const formatInputValue = (targetValue, decimals) => {
     }
     const ret = new Big(value).times(`1e${decimals}`)
     return ret.gte(0)
-      ? ret.toFixed().indexOf('.') === -1
+      ? ret.round(0, 0).eq(ret)
         ? value
         : ret.times(`1e-${decimals}`).round(decimals).toFixed()
       : '0'

@@ -34,13 +34,10 @@ export default function PortfolioRefreshStatus({
   const containerClassName = `flex items-start mt-1 min-h-4 shrink-0 text-xs font-normal text-[#bebdc9] ${
     status === 'loading' ? 'gap-0.5' : 'gap-1'
   }`
-  if (status === 'idle') {
-    return (
-      <div className={containerClassName} role="status" aria-live="polite" />
-    )
-  }
   const refreshDate =
-    quotesRefreshedAt == null ? null : new Date(quotesRefreshedAt)
+    status === 'idle' || quotesRefreshedAt == null
+      ? null
+      : new Date(quotesRefreshedAt)
   const time = refreshDate?.toLocaleTimeString([], {
     hour: '2-digit',
     minute: '2-digit',

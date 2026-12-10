@@ -39,7 +39,7 @@ describe('portfolioMarket', () => {
       contract: '0x14b2d3bc65e74dae1030eafd8ac30c533c976a9b',
     },
   ])(
-    'requests the WCFX quote and skips invalid contracts on $network.type:$network.netId',
+    'requests the WCFX quote and skips invalid API rows on $network.type:$network.netId',
     async ({network, contract}) => {
       const row = {
         contract,
@@ -50,7 +50,7 @@ describe('portfolioMarket', () => {
       getTokenInfos.mockResolvedValue([row, {contract: 'invalid'}])
       const result = await getTokenMarketData({
         network,
-        contracts: [null, getMarketNetwork(network).wrappedNative, '0x1234'],
+        contracts: [null, getMarketNetwork(network).wrappedNative],
       })
       expect(getTokenInfos).toHaveBeenCalledExactlyOnceWith({
         networkId: network.netId,
@@ -66,17 +66,21 @@ describe('portfolioMarket', () => {
     },
   )
 
-  it('requests one quote for Core hex and Base32 aliases', async () => {
+  it('normalizes Core hex and Base32 contract aliases and matches uppercase API rows', async () => {
     const contract = getMarketNetwork(coreTestnet).wrappedNative
     const hex = decode(contract).hexAddress
     const verbose = encode(hex, coreTestnet.netId, true)
+    expect(normalizeMarketAddress(coreTestnet, hex)).toBe(contract)
+    expect(normalizeMarketAddress(coreTestnet, hex.toUpperCase())).toBe(
+      contract,
+    )
     expect(normalizeMarketAddress(coreTestnet, verbose)).toBe(contract)
     getTokenInfos.mockResolvedValue([
       {contract: hex.toUpperCase(), priceInUSDT: '2'},
     ])
     const result = await getTokenMarketData({
       network: coreTestnet,
-      contracts: [hex, hex.toUpperCase(), contract, verbose],
+      contracts: [contract, contract],
     })
     expect(getTokenInfos).toHaveBeenCalledExactlyOnceWith({
       networkId: coreTestnet.netId,
@@ -87,16 +91,14 @@ describe('portfolioMarket', () => {
     })
   })
 
-  it('skips wrong-network and noncontract Core addresses without a request', async () => {
+  it('rejects wrong-network and noncontract Core addresses in normalizeMarketAddress', () => {
     const wrongNetwork = getMarketNetwork(coreTestnet).wrappedNative
     const userAddress = '0x1000000000000000000000000000000000000001'
-    const contracts = [
-      wrongNetwork,
-      userAddress,
-      encode(userAddress, core.netId),
-    ]
-    expect(await getTokenMarketData({network: core, contracts})).toEqual({})
-    expect(getTokenInfos).not.toHaveBeenCalled()
+    expect(() => normalizeMarketAddress(core, wrongNetwork)).toThrow()
+    expect(() => normalizeMarketAddress(core, userAddress)).toThrow()
+    expect(() =>
+      normalizeMarketAddress(core, encode(userAddress, core.netId)),
+    ).toThrow()
   })
 
   it('shares batches of up to 30 contracts regardless of input order', async () => {
@@ -109,7 +111,7 @@ describe('portfolioMarket', () => {
 
     const reordered = getTokenMarketData({
       network: espace,
-      contracts: [...contracts, contracts[0].toUpperCase()].reverse(),
+      contracts: [...contracts, contracts[0]].reverse(),
     })
     const ordered = getTokenMarketData({network: espace, contracts})
     await vi.runAllTimersAsync()

@@ -70,10 +70,7 @@ export const main = async ({
       {users, tokens},
     )
       .then(rst => {
-        if (params?.strict) {
-          if (!rst) throw new Error('Balance query returned no data')
-          return {data: rst, networkId: network.id}
-        }
+        if (params?.strict) return {data: rst, networkId: network.id}
         return rst && upsertBalances({data: rst, networkId: network.id})
       })
       .catch(err => {

@@ -83,6 +83,12 @@ describe('homepage quantity precision', () => {
     )
     expect(holdingQuantity({balance: '0', decimals: 6}).toFixed()).toBe('0')
   })
+
+  it('returns null instead of throwing for invalid decimals or negative balances', () => {
+    expect(holdingQuantity({balance: '10', decimals: -1})).toBeNull()
+    expect(holdingQuantity({balance: '10', decimals: 1.5})).toBeNull()
+    expect(holdingQuantity({balance: '-10', decimals: 18})).toBeNull()
+  })
 })
 
 describe('portfolio valuation', () => {

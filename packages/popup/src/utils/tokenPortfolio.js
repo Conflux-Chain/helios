@@ -15,11 +15,10 @@ export function holdingsSignature(holdings) {
 
 export function holdingQuantity({balance, decimals = 18}) {
   if (balance === null || balance === undefined) return null
-  if (!Number.isInteger(decimals) || decimals < 0)
-    throw new Error('Invalid token decimals')
+  if (!Number.isInteger(decimals) || decimals < 0) return null
   const raw = /^0x/i.test(balance) ? formatHexToDecimal(balance) : balance
   const quantity = new Big(raw).times(`1e-${decimals}`)
-  if (quantity.lt(0)) throw new Error('Invalid token balance')
+  if (quantity.lt(0)) return null
   return quantity
 }
 

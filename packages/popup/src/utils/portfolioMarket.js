@@ -150,15 +150,7 @@ export async function getTokenMarketData({
   isCurrent = () => true,
 }) {
   if (!getMarketNetwork(network)) return {}
-  const valid = new Set()
-  for (const contract of contracts) {
-    try {
-      valid.add(normalizeMarketAddress(network, contract))
-    } catch {
-      continue
-    }
-  }
-  const normalized = [...valid].sort()
+  const normalized = [...new Set(contracts.filter(Boolean))].sort()
   const quotes = {}
   for (let i = 0; i < normalized.length; i += MAX_CONTRACTS_PER_BATCH) {
     if (!isCurrent())
