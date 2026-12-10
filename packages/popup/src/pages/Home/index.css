@@ -8,7 +8,7 @@
 }
 
 .home-container.in-side-panel::before {
-  @apply absolute w-[100%] h-[210px] left-[0] top-[0] bg-secondary;
+  @apply absolute w-[100%] h-[250px] left-[0] top-[0] bg-secondary;
 
   transform: unset;
   border-radius: unset;

@@ -1,5 +1,6 @@
 import {expect, describe, it, test} from 'vitest'
 import * as db from './db.js'
+import walletSchema from '../../background/src/db-schema.js'
 
 /* eslint-disable testing-library/prefer-screen-queries */
 const schema = {
@@ -46,6 +47,42 @@ const replacementSchema = {
 }
 
 describe('db', () => {
+  it('scopes native-only and full balance requests by account and network', () => {
+    const conn = db.createdb(walletSchema)
+    const mainnet = conn.createNetwork({name: 'Mainnet'})
+    const testnet = conn.createNetwork({name: 'Testnet'})
+    const alice = conn.createAddress({network: mainnet, value: 'alice-main'})
+    const bob = conn.createAddress({network: mainnet, value: 'bob-main'})
+    const aliceTest = conn.createAddress({
+      network: testnet,
+      value: 'alice-test',
+    })
+    conn.createAccount({address: [alice, aliceTest], selected: true})
+    conn.createAccount({address: [bob]})
+    conn.createToken({network: mainnet, address: 'main-token'})
+
+    const groups = options =>
+      Object.fromEntries(
+        conn.getSingleCallBalanceParams({networkId: mainnet, ...options}),
+      )
+    const main = {id: mainnet, name: 'Mainnet'}
+    const test = {id: testnet, name: 'Testnet'}
+    const drawer = groups({type: 'all', nativeOnly: true})
+    expect(Object.keys(drawer)).toEqual([String(mainnet)])
+    const [users, tokens, network] = drawer[mainnet]
+    expect(users.toSorted()).toEqual(['alice-main', 'bob-main'])
+    expect(tokens).toEqual(['0x0'])
+    expect(network).toEqual(main)
+    expect(groups({allNetwork: true, nativeOnly: true})).toEqual({
+      [mainnet]: [['alice-main'], ['0x0'], main],
+      [testnet]: [['alice-test'], ['0x0'], test],
+    })
+    expect(groups({allNetwork: true})).toEqual({
+      [mainnet]: [['alice-main'], ['0x0', 'main-token'], main],
+      [testnet]: [['alice-test'], ['0x0'], test],
+    })
+  })
+
   describe('create db', () => {
     it('should return the get getby and create functions defined in schema', async () => {
       const conn = db.createdb(schema)

@@ -24,7 +24,7 @@ const useTokenItemData = t => {
 function TokenItem({
   token = {},
   network,
-  autoFetchNameInfo = true,
+  autoFetchNameInfo = false,
   maxWidthStyle = 'max-w-[175px]',
   maxWidth = 175,
   rightIcon = null,
@@ -64,7 +64,7 @@ function TokenItem({
         iconClassName="w-8 h-8"
         wrapperClassName="mr-2"
         hideText
-        showStatusIcon={token !== 'native'}
+        showStatusIcon={autoFetchNameInfo && token !== 'native'}
         autoFetch={autoFetchNameInfo && token !== 'native'}
       />
       <div className="flex flex-1 flex-col">
