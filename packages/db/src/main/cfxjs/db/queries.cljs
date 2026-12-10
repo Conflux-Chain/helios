@@ -1379,50 +1379,29 @@
        [?v :vault/type ?type]]
      type))
 
-(defn get-single-call-balance-params [{:keys [type allNetwork networkId]}]
-  (let [cur-addr-only? (not (= type "all"))
-        cur-net-only?  (not allNetwork)
-
-        rst
-        (and cur-net-only?
-             (first
-              (q '[:find (distinct ?addr) (distinct ?token)
-                   :in $ ?caddr ?net
-                   :where
-                   [?addr :address/network ?net]
-                   [?acc :account/address ?addr]
-                   (or
-                    (and [(true? ?caddr)]
-                         [?acc :account/selected true])
-                    (not [(true? ?caddr)]))
-                   (or [?token :token/network ?net]
-                       [(identity false) ?token])]
-                 cur-addr-only? networkId)))
-
-        rst
-        (or (and rst [(into [networkId] rst)])
-            (and (not cur-net-only?)
-                 (q '[:find ?net (distinct ?addr) (distinct ?token)
-                      :in $ ?caddr
-                      :where
-                      [?addr :address/network ?net]
-                      [?acc :account/address ?addr]
-                      (or
-                       (and [(true? ?caddr)]
-                            [?acc :account/selected true])
-                       (not [(true? ?caddr)]))
-                      (or [?token :token/network ?net]
-                          [(identity false) ?token])]
-                    cur-addr-only?)))
-
-        process-rst
-        (fn [[network-id address-ids token-ids]]
-          [network-id
-           [(mapv :address/value (pm [:address/value] address-ids))
-            (into ["0x0"] (mapv :token/address (pm [:token/address] (disj token-ids false))))
-            (p [:network/name :db/id] network-id)]])
-        rst (mapv process-rst rst)]
-    rst))
+(defn get-single-call-balance-params [{:keys [type allNetwork networkId nativeOnly]}]
+  (let [query (cond-> '{:find  [?net (distinct ?addr)]
+                        :in    [$]
+                        :where [[?addr :address/network ?net]
+                                [?acc :account/address ?addr]]}
+                (not allNetwork) (update :in conj '?net)
+                (not= type "all") (update :where conj '[?acc :account/selected true])
+                (not nativeOnly)
+                (-> (update :find conj '(distinct ?token))
+                    ;; Include networks with no registered tokens in a full refresh.
+                    (update :where conj '(or [?token :token/network ?net]
+                                             [(identity false) ?token]))))
+        groups (if allNetwork (q query) (q query networkId))]
+    (mapv (fn [[network-id address-ids token-ids]]
+            (let [tokens (if nativeOnly
+                           ["0x0"]
+                           (into ["0x0"] (map :token/address)
+                                 (pm [:token/address] (disj token-ids false))))]
+              [network-id
+               [(mapv :address/value (pm [:address/value] address-ids))
+                tokens
+                (p [:network/name :db/id] network-id)]]))
+          groups)))
 
 (defn upsert-balances
   [{:keys [networkId data]}]

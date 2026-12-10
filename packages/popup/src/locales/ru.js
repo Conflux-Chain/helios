@@ -11,6 +11,13 @@ const ru = {
     phishingKnownRisk: 'Я понимаю риск',
     phishingContinueAnyway: 'Всё равно продолжить',
 
+    // - portfolio
+    portfolioUpdating: 'Обновление активов',
+    portfolioUpdatingAt: 'Обновление активов, последнее обновление в {{time}}',
+    portfolioUpdateFailed: 'Ошибка обновления',
+    portfolioUpdatedAt: 'Обновлено в {{time}}',
+    portfolioLastUpdatedAt: 'Последнее обновление в {{time}}',
+    portfolioRetry: 'Повторить',
     // - common
     cancel: 'Отмена',
     simulate: 'Симулировать',

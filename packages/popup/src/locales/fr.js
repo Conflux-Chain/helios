@@ -11,6 +11,14 @@ const fr = {
     phishingKnownRisk: 'Je comprends le risque',
     phishingContinueAnyway: 'Continuer quand même',
 
+    // - portfolio
+    portfolioUpdating: 'Mise à jour des actifs',
+    portfolioUpdatingAt:
+      'Mise à jour des actifs, dernière mise à jour à {{time}}',
+    portfolioUpdateFailed: 'Échec de la mise à jour',
+    portfolioUpdatedAt: 'Mis à jour à {{time}}',
+    portfolioLastUpdatedAt: 'Dernière mise à jour à {{time}}',
+    portfolioRetry: 'Réessayer',
     // - common
     cancel: 'Annuler',
     simulate: 'Simuler',

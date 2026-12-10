@@ -30,6 +30,12 @@ describe('@fluent-wallet/data-format', () => {
     expect(convertDecimal('1', 'divide', CFX_DECIMALS)).toBe(
       '0.000000000000000001',
     )
+    const expected60 = `0.${'0'.repeat(59)}1`
+    expect(convertDecimal('1', 'divide', 60)).toBe(expected60)
+    expect(convertDecimal(expected60, 'multiply', 60)).toBe('1')
+    const expected255 = `0.${'0'.repeat(254)}1`
+    expect(convertDecimal('1', 'divide', 255)).toBe(expected255)
+    expect(convertDecimal(expected255, 'multiply', 255)).toBe('1')
   })
 
   it('fromCfxToDrip', async () => {
