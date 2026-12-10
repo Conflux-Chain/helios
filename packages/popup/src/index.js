@@ -21,6 +21,12 @@ if (isRunningInSidePanel()) {
       overflow: hidden;
     }
   `)
+  sidePanelSheet.insertRule(`
+    #root {
+      min-width: 0;
+      width: 100%;
+    }
+  `)
   document.adoptedStyleSheets = [...document.adoptedStyleSheets, sidePanelSheet]
 }
 

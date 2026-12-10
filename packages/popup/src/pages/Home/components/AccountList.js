@@ -1,5 +1,6 @@
 import PropTypes from 'prop-types'
-import {useState} from 'react'
+import {useMemo, useState} from 'react'
+import {useRPCProvider} from '@fluent-wallet/use-rpc'
 import {useHistory} from 'react-router-dom'
 import {useTranslation} from 'react-i18next'
 import Message from '@fluent-wallet/component-message'
@@ -16,10 +17,12 @@ import {
   AccountItem,
 } from '../../../components'
 import {useAccountList, useCurrentAddress} from '../../../hooks/useApi'
+import usePolling from '../../../hooks/usePolling'
 import {RPC_METHODS, ROUTES} from '../../../constants'
 
-const {WALLET_SET_CURRENT_ACCOUNT} = RPC_METHODS
+const {WALLET_SET_CURRENT_ACCOUNT, WALLETDB_REFETCH_BALANCE} = RPC_METHODS
 const {SELECT_CREATE_TYPE} = ROUTES
+const ACCOUNT_BALANCE_POLL_INTERVAL_MS = 30_000
 
 function AccountCardContent({
   searchedAccountGroup,
@@ -117,9 +120,10 @@ AccountCardContent.propTypes = {
 function AccountList({onClose, open, accountsAnimate = true}) {
   const {i18n, t} = useTranslation()
   const history = useHistory()
+  const {provider} = useRPCProvider()
   const {
     data: {
-      network: {eid: currentNetworkId},
+      network: {eid: currentNetworkId, name: currentNetworkName},
     },
     mutate: refreshCurrentAddress,
   } = useCurrentAddress()
@@ -129,6 +133,31 @@ function AccountList({onClose, open, accountsAnimate = true}) {
   const [searchedAccountGroup, setSearchedAccountGroup] = useState(null)
   // to refresh searched data
   const [refreshDataStatus, setRefreshDataStatus] = useState(false)
+
+  const balancePollKey = useMemo(() => {
+    if (!open || !provider || !currentNetworkId || !currentNetworkName)
+      return null
+    return [provider, currentNetworkId, currentNetworkName]
+  }, [open, provider, currentNetworkId, currentNetworkName])
+
+  usePolling(
+    balancePollKey,
+    ACCOUNT_BALANCE_POLL_INTERVAL_MS,
+    async isCurrent => {
+      await provider.request({
+        method: WALLETDB_REFETCH_BALANCE,
+        networkName: currentNetworkName,
+        params: {type: 'all', nativeOnly: true, strict: true},
+      })
+      if (!isCurrent()) return
+
+      setRefreshDataStatus(current => !current)
+      await Promise.allSettled([
+        refreshCurrentAddress(),
+        refreshAccountGroups(),
+      ])
+    },
+  )
 
   const onChangeAccount = async accountId => {
     try {

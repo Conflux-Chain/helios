@@ -9,6 +9,13 @@ const zh = {
     phishingKnownRisk: '我已了解风险',
     phishingContinueAnyway: '仍要继续',
 
+    // - portfolio
+    portfolioUpdating: '正在更新资产',
+    portfolioUpdatingAt: '正在更新资产，上次更新于 {{time}}',
+    portfolioUpdateFailed: '更新失败',
+    portfolioUpdatedAt: '更新于 {{time}}',
+    portfolioLastUpdatedAt: '上次更新于 {{time}}',
+    portfolioRetry: '重试',
     // - common
     cancel: '取消',
     simulate: '模拟',

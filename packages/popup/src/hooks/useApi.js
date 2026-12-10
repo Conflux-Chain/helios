@@ -1,4 +1,4 @@
-import {useEffect, useMemo, useState} from 'react'
+import {useEffect, useState} from 'react'
 import {
   isNumber,
   isString,
@@ -362,16 +362,15 @@ export const useDbRefetchBalance = (params = {}) => {
   return [mutate, mutateAll]
 }
 
-export const useCurrentNetworkTokens = ({fuzzy, addressId}) => {
-  useDbRefetchBalance({type: 'all'})
+export const useCurrentNetworkTokens = ({fuzzy, addressId, enabled = true}) => {
   const {
     data: {
       network: {eid: networkId},
     },
   } = useCurrentAddress()
 
-  const {data, ...rest} = useRPC(
-    networkId
+  return useRPC(
+    enabled && networkId
       ? [
           QUERY_TOKEN,
           'useCurrentNetworkTokens',
@@ -380,44 +379,29 @@ export const useCurrentNetworkTokens = ({fuzzy, addressId}) => {
           fuzzy || '',
         ]
       : null,
-    {fuzzy, addressId, networkId, g: {eid: 1, address: 1}},
+    {fuzzy, addressId, networkId},
     {fallbackData: []},
   )
-  return {
-    ...rest,
-    data: useMemo(() => data.map(token => token.eid), [data]),
-    tokenAddresses: useMemo(() => data.map(token => token.address), [data]),
-  }
 }
 
-export const useCurrentAddressTokens = () => {
+export const useCurrentAddressTokens = ({enabled = true} = {}) => {
   const {
     data: {eid: addressId},
   } = useCurrentAddress()
-  useDbRefetchBalance()
-  const {data, ...rest} = useRPC(
-    addressId ? [QUERY_ADDRESS, 'useCurrentAddressTokens', addressId] : null,
+  return useRPC(
+    enabled && addressId
+      ? [QUERY_ADDRESS, 'useCurrentAddressTokens', addressId]
+      : null,
     {
       addressId,
-      g: {token: {eid: 1, address: 1}},
+      g: {token: 1},
     },
     {
       fallbackData: [],
-      postprocessSuccessData: d =>
-        (d?.token || []).map(t => ({
-          id: t.eid,
-          address: t.address,
-        })),
+      postprocessSuccessData: d => (d?.token || []).map(t => t.eid),
     },
   )
-
-  return {
-    ...rest,
-    data: useMemo(() => data.map(t => t.id), [data]),
-    tokenAddresses: useMemo(() => data.map(t => t.address), [data]),
-  }
 }
-
 export const useSingleTokenInfoWithNativeTokenSupport = tokenId => {
   const {
     data: {
@@ -673,8 +657,6 @@ export const useAccountList = ({
   ],
   getAllNetworkAccount = false,
 }) => {
-  useDbRefetchBalance()
-
   let params = {
     includeHidden,
     fuzzy,

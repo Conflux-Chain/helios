@@ -31,10 +31,14 @@ import {
   AddToken,
   Setting,
   CrossSpaceButton,
+  PortfolioTotal,
+  PortfolioRefreshStatus,
 } from './components'
 import {IS_DEV_MODE} from '@fluent-wallet/inner-utils'
 import {isRunningInSidePanel} from '../../utils/side-panel'
+import useHomePortfolio from '../../hooks/useHomePortfolio'
 function Home() {
+  const portfolio = useHomePortfolio()
   const {t} = useTranslation()
   const [accountStatus, setAccountStatus] = useState(false)
   const [networkStatus, setNetworkStatus] = useState(false)
@@ -141,7 +145,17 @@ function Home() {
           <CurrentAccount onOpenAccount={onOpenAccount} />
           <CurrentNetwork onOpenNetwork={() => setNetworkStatus(true)} />
         </div>
-        <div className="flex mt-3 mb-4 justify-between">
+        {portfolio.supportsMarket && (
+          <>
+            <PortfolioTotal snapshot={portfolio.snapshot} />
+            <PortfolioRefreshStatus
+              status={portfolio.status}
+              quotesRefreshedAt={portfolio.snapshot.quotesRefreshedAt}
+              retry={portfolio.retry}
+            />
+          </>
+        )}
+        <div className="flex mt-1 mb-2 justify-between">
           <div className="flex">
             <Button
               id="sendBtn"
@@ -199,7 +213,10 @@ function Home() {
           )}
         </div>
       </div>
-      <HomeTokenList onOpenAddToken={() => setAddTokenStatus(true)} />
+      <HomeTokenList
+        holdings={portfolio.snapshot.holdings}
+        onOpenAddToken={() => setAddTokenStatus(true)}
+      />
       <CurrentDapp />
       <AccountList
         onClose={onCloseAccountList}
@@ -213,6 +230,7 @@ function Home() {
       <AddToken
         onClose={() => setAddTokenStatus(false)}
         open={addTokenStatus}
+        onTokensChanged={portfolio.reloadHoldings}
       />
       <Setting
         onClose={onCloseSetting}

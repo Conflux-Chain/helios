@@ -25,9 +25,9 @@ export const convertDecimal = (
 ) => {
   if (!isValidNumber(numOrStr)) return numOrStr
   if (action === 'divide') {
-    return new Big(numOrStr).div(`1e${decimals}`).toString(10)
+    return new Big(numOrStr).times(`1e-${decimals}`).toFixed()
   } else if (action === 'multiply') {
-    return new Big(numOrStr).times(`1e${decimals}`).toString(10)
+    return new Big(numOrStr).times(`1e${decimals}`).toFixed()
   }
   return numOrStr
 }
@@ -41,7 +41,7 @@ export const fromDripToCfx = numOrStr => {
 }
 
 export const trimZero = numOrStr => {
-  return new Big(numOrStr).toString(10)
+  return new Big(numOrStr).toFixed()
 }
 
 export const formatDigit = (numOrStr, digit) => {

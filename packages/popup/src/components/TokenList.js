@@ -2,17 +2,10 @@ import PropTypes from 'prop-types'
 import {TokenItem} from './'
 import {isArray} from '@fluent-wallet/checks'
 
-function TokenList({
-  tokenList,
-  onSelectToken,
-  children,
-  contentClassName,
-  autoFetchNameInfo = true,
-}) {
+function TokenList({tokenList, onSelectToken, children, contentClassName}) {
   const child = isArray(tokenList)
     ? tokenList.map((token, index) => (
         <TokenItem
-          autoFetchNameInfo={autoFetchNameInfo}
           onSelect={onSelectToken}
           token={token}
           key={index}
@@ -34,7 +27,6 @@ function TokenList({
 }
 
 TokenList.propTypes = {
-  autoFetchNameInfo: PropTypes.bool,
   tokenList: PropTypes.array,
   onSelectToken: PropTypes.func,
   children: PropTypes.node,
