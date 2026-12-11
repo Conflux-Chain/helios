@@ -33,6 +33,7 @@ module.exports = {
     browser: 'readonly',
   },
   settings: {
+    jest: {version: 29},
     react: {
       version: 'detect',
     },
