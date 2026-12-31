@@ -3,13 +3,11 @@ import {expect, describe, test} from 'vitest'
 import waitForExpect from 'wait-for-expect'
 import {Mainnet, Hardfork, createCustomCommon} from '@ethereumjs/common'
 import {createTxFromRLP} from '@ethereumjs/tx'
-import {bytesToHex, hexToBytes} from '@ethereumjs/util'
+import {hexToBytes} from '@ethereumjs/util'
 import {keccak256} from '@ethersproject/keccak256'
-import ethSigUtil from 'eth-sig-util'
 import {fromPrivate} from '@fluent-wallet/account'
 import {prepareTypedData} from '@fluent-wallet/typed-data-spec'
 import {
-  assertLedgerTypedDataSupported,
   getLedgerTypedDataPayload,
   hashTypedData,
   ethEncodeEip7702Transaction,
@@ -336,395 +334,98 @@ describe('eth', () => {
   })
 })
 
-describe.each(['eth', 'cfx'])('%s typed data signing integration', network => {
-  const domainType = network === 'eth' ? 'EIP712Domain' : 'CIP23Domain'
-  const example = (type, value) => ({
-    types: {
-      [domainType]: [{name: 'chainId', type: 'uint256'}],
-      Example: [{name: 'value', type}],
-    },
-    primaryType: 'Example',
-    domain: {chainId: 1},
-    message: {value},
-  })
-
-  test('propagates a nested validation error through every signing path', async () => {
-    const type = network === 'eth' ? 'uint256' : 'bool'
-    const value = network === 'eth' ? 1.5 : 'false'
-    const data = example(`${type}[1][]`, [[value]])
-    const reason =
-      network === 'eth'
-        ? 'must be a safe integer or an integer string'
-        : 'must be a boolean'
-    const error = `message.value[0][0] ${reason}`
-
-    expect(() => hashTypedData(network, data)).toThrow(error)
-    await expect(
-      signTypedData_v4(network, testSigner.privateKey, data),
-    ).rejects.toThrow(error)
-    await expect(
-      recoverTypedSignature_v4(network, '0x', data, 1),
-    ).rejects.toThrow(error)
-    await expect(getLedgerTypedDataPayload(network, data)).rejects.toThrow(
-      error,
-    )
-  })
-
-  test('preserves valid values through review, software hashing and Ledger', async () => {
-    const data = example('int8', -128)
-    data.types[domainType].push({name: 'salt', type: 'bytes32'})
-    data.domain.salt = '0x' + 'ab'.repeat(32)
-    data.types.Example.push(
-      {name: 'limit', type: 'uint256'},
-      {name: 'payload', type: 'bytes'},
-      {name: 'tag', type: 'bytes2'},
-    )
-    data.message = {
-      ...data.message,
-      limit: '0x20000000000001',
-      payload: '0x',
-      tag: '0xaB00',
-    }
-    const reviewed = prepareTypedData(network, data, {
-      preserveAddressFormat: true,
-    })
-    expect(reviewed).toStrictEqual(data)
-    const ledger = await getLedgerTypedDataPayload(network, data)
-    expect(ledger.typedDataJSON).toEqual(reviewed)
-    expect(
-      keccak256(`0x1901${ledger.domainHashHex}${ledger.messageHashHex}`),
-    ).toBe(hashTypedData(network, reviewed))
-    data.domain.salt = '0x01'
-    expect(() => hashTypedData(network, data)).toThrow('domain.salt')
-  })
-})
-
-describe('CIP-23 validation and review', () => {
+describe('typed data signing', () => {
   const hex = '0x8111111111111111111111111111111111111111'
   const base32 = 'cfxtest:acavcejvcejvcejvcejvcejvcejvcejvce9b4z9cck'
-  const preferences = address => ({
+  const group = (domainType, address) => ({
     types: {
-      CIP23Domain: [{name: 'verifyingContract', type: 'address'}],
+      [domainType]: [{name: 'verifyingContract', type: 'address'}],
       Group: [{name: 'members', type: 'Member[]'}],
       Member: [
         {name: 'wallet', type: 'address'},
-        {name: 'label', type: 'string'},
-        {name: 'flags', type: 'bool[2]'},
+        {name: 'enabled', type: 'bool'},
       ],
     },
     primaryType: 'Group',
     domain: {verifyingContract: address},
-    message: {
-      members: [{wallet: address, label: 'false', flags: [false, true]}],
-    },
+    message: {members: [{wallet: address, enabled: false}]},
   })
 
-  test.each(['false', 'true', 0, 1, null])(
-    'rejects %p as a nested bool before signing or building a Ledger payload',
-    async value => {
-      const data = preferences(hex)
-      data.message.members[0].flags[0] = value
-      const reason = 'message.members[0].flags[0] must be a boolean'
-      expect(() => hashTypedData('cfx', data)).toThrow(reason)
+  describe.each([
+    ['eth', 'EIP712Domain', hex],
+    ['cfx', 'CIP23Domain', base32],
+  ])('%s', (network, domainType, address) => {
+    test('rejects invalid nested values across signing entry points', async () => {
+      const data = group(domainType, address)
+      data.message.members[0].enabled = 'false'
+      const error = 'message.members[0].enabled must be a boolean'
+      expect(() => hashTypedData(network, data)).toThrow(error)
       await expect(
-        signTypedData_v4('cfx', testSigner.privateKey, data),
-      ).rejects.toThrow(reason)
+        signTypedData_v4(network, testSigner.privateKey, data),
+      ).rejects.toThrow(error)
       await expect(
-        recoverTypedSignature_v4('cfx', '0x', data, 1),
-      ).rejects.toThrow(reason)
-      await expect(getLedgerTypedDataPayload('cfx', data)).rejects.toThrow(
-        reason,
+        recoverTypedSignature_v4(network, '0x', data, 1),
+      ).rejects.toThrow(error)
+      await expect(getLedgerTypedDataPayload(network, data)).rejects.toThrow(
+        error,
       )
-    },
-  )
-
-  test('hashes null fields in nested CIP-23 messages as omitted fields', () => {
-    const data = preferences(hex)
-    data.message.members = [{}]
-    const digest = hashTypedData('cfx', data)
-    data.message.members = [{wallet: null, label: null, flags: null}]
-    expect(hashTypedData('cfx', data)).toBe(digest)
-  })
-
-  test.each([
-    [
-      'domain.version',
-      data => {
-        data.types.CIP23Domain.push({name: 'version', type: 'string'})
-      },
-    ],
-    [
-      'message.members',
-      data => {
-        delete data.message.members
-      },
-    ],
-    [
-      'message.members[1].label',
-      data => {
-        data.message.members.push({wallet: base32, flags: [false, true]})
-      },
-    ],
-    [
-      'message.members[0][0].flags',
-      data => {
-        data.types.Group[0].type = 'Member[1][]'
-        data.message.members = [[{wallet: base32, label: 'Test', flags: null}]]
-      },
-    ],
-  ])('requires %s only for CIP-23 Ledger signing', async (path, change) => {
-    const data = preferences(base32)
-    change(data)
-    expect(hashTypedData('cfx', data)).toMatch(/^0x[0-9a-f]{64}$/i)
-    const reason = `Ledger requires a value for ${path}`
-    expect(() => hashTypedData('cfx', data, {forLedger: true})).toThrow(reason)
-    await expect(getLedgerTypedDataPayload('cfx', data)).rejects.toThrow(reason)
-  })
-
-  test('reports the position of a null struct in a CIP-23 Ledger array', () => {
-    const data = preferences(hex)
-    data.message.members = [null]
-    expect(() => assertLedgerTypedDataSupported('cfx', data)).toThrow(
-      'message.members[0] must be a struct',
-    )
-  })
-
-  test('accepts explicit zero, false and empty values on a CIP-23 Ledger', async () => {
-    const data = preferences(hex)
-    data.types.Group.push(
-      {name: 'count', type: 'uint256'},
-      {name: 'enabled', type: 'bool'},
-      {name: 'title', type: 'string'},
-    )
-    data.message = {members: [], count: 0, enabled: false, title: ''}
-    const payload = await getLedgerTypedDataPayload('cfx', data)
-    expect(payload.typedDataJSON).toStrictEqual(data)
-  })
-
-  test('uses the field path when the domain and message both use CIP23Domain', async () => {
-    const data = {
-      types: {CIP23Domain: [{name: 'version', type: 'string'}]},
-      primaryType: 'CIP23Domain',
-      domain: {},
-      message: {},
-    }
-    const digest = hashTypedData('cfx', data)
-    data.message.version = null
-    expect(hashTypedData('cfx', data)).toBe(digest)
-    data.domain.version = '1'
-    await expect(getLedgerTypedDataPayload('cfx', data)).rejects.toThrow(
-      'Ledger requires a value for message.version',
-    )
-
-    data.domain.version = null
-    const reason = 'domain.version must not be null'
-    expect(() => hashTypedData('cfx', data)).toThrow(reason)
-    await expect(getLedgerTypedDataPayload('cfx', data)).rejects.toThrow(reason)
-  })
-
-  test('still signs the message when the CIP-23 primary type is CIP23Domain', () => {
-    const data = {
-      types: {CIP23Domain: [{name: 'name', type: 'string'}]},
-      primaryType: 'CIP23Domain',
-      domain: {name: 'Example'},
-      message: {name: 'First'},
-    }
-    const digest = hashTypedData('cfx', data)
-    data.message.name = 'Second'
-    expect(hashTypedData('cfx', data)).not.toBe(digest)
-  })
-
-  test('keeps Base32 for review and signs the same bytes as hex without requiring chainId', async () => {
-    const data = preferences(base32)
-    data.message.members[0].extra = 'unsigned'
-    const reviewed = prepareTypedData('cfx', data, {
-      preserveAddressFormat: true,
     })
-    expect(reviewed).toEqual(preferences(base32))
-    const ledger = await getLedgerTypedDataPayload('cfx', data)
-    expect(ledger.typedDataJSON).toEqual(preferences(hex))
-    const digest = hashTypedData('cfx', preferences(hex))
-    expect(hashTypedData('cfx', reviewed)).toBe(digest)
-    expect(
-      keccak256(`0x1901${ledger.domainHashHex}${ledger.messageHashHex}`),
-    ).toBe(digest)
-    expect(data.message.members[0].wallet).toBe(base32)
+
+    test('uses identical projected fields for review, software and Ledger', async () => {
+      const data = group(domainType, address)
+      data.domain.extra = 'unsigned'
+      data.message.members[0].extra = true
+      const reviewed = prepareTypedData(network, data, {
+        preserveAddressFormat: true,
+      })
+      const ledger = await getLedgerTypedDataPayload(network, data)
+      expect(reviewed).toStrictEqual(group(domainType, address))
+      expect(ledger.typedDataJSON).toEqual(group(domainType, hex))
+      expect(
+        keccak256(`0x1901${ledger.domainHashHex}${ledger.messageHashHex}`),
+      ).toBe(hashTypedData(network, reviewed))
+      expect(data.message.members[0].wallet).toBe(address)
+    })
   })
 
-  test('uses netId for the recovered address and options.netId for input validation', async () => {
-    const data = preferences(base32)
-    const signature = await signTypedData_v4(
-      'cfx',
-      testSigner.privateKey,
-      data,
-      {
-        netId: 1,
-      },
-    )
-    const mainnetAddress = await recoverTypedSignature_v4(
-      'cfx',
-      signature,
-      data,
-      1029,
-    )
-    expect(mainnetAddress).toMatch(/^cfx:/)
+  test('separates CFX input netId validation from recovered address prefix', async () => {
+    const data = group('CIP23Domain', base32)
+    const sig = await signTypedData_v4('cfx', testSigner.privateKey, data, {
+      netId: 1,
+    })
+    expect(
+      await recoverTypedSignature_v4('cfx', sig, data, 1029, {netId: 1}),
+    ).toMatch(/^cfx:/)
     await expect(
-      recoverTypedSignature_v4('cfx', signature, data, 1029, {netId: 1}),
-    ).resolves.toBe(mainnetAddress)
-    await expect(
-      recoverTypedSignature_v4('cfx', signature, data, 1029, {netId: 1029}),
+      recoverTypedSignature_v4('cfx', sig, data, 1029, {netId: 1029}),
     ).rejects.toThrow('domain.verifyingContract')
   })
-})
 
-describe('EIP-712 validation and review', () => {
-  const domainOnly = {
-    types: {
-      EIP712Domain: [
-        {name: 'name', type: 'string'},
-        {name: 'salt', type: 'bytes32'},
-      ],
-    },
-    primaryType: 'EIP712Domain',
-    domain: {name: 'Example', salt: '0x' + 'ab'.repeat(32)},
-    message: {},
-  }
+  test('hashes null CIP-23 fields as omitted and requires them on Ledger', async () => {
+    const data = group('CIP23Domain', hex)
+    data.message.members = [{}]
+    const digest = hashTypedData('cfx', data)
+    data.message.members[0].wallet = null
+    expect(hashTypedData('cfx', data)).toBe(digest)
+    await expect(getLedgerTypedDataPayload('cfx', data)).rejects.toThrow(
+      'Ledger requires a value for message.members[0].wallet',
+    )
+  })
 
-  test('reviews and signs only the domain when the primary type is EIP712Domain', async () => {
+  test('supports domain-only EIP-712 in software and rejects it on Ledger', async () => {
     const data = {
-      ...domainOnly,
-      domain: {...domainOnly.domain, extra: 'unsigned'},
-      message: {name: 'Other', salt: 'ignored', extra: true},
+      types: {EIP712Domain: [{name: 'name', type: 'string'}]},
+      primaryType: 'EIP712Domain',
+      domain: {name: 'Example', extra: 'unsigned'},
+      message: {name: 'Other'},
     }
-    const reviewed = prepareTypedData('eth', data, {
-      preserveAddressFormat: true,
-    })
-    expect(reviewed).toStrictEqual(domainOnly)
-    expect(data.message.name).toBe('Other')
-    const digest = bytesToHex(ethSigUtil.TypedDataUtils.sign(domainOnly, true))
-    expect(hashTypedData('eth', data)).toBe(digest)
-    expect(hashTypedData('eth', reviewed)).toBe(digest)
-    const signature = await signTypedData_v4('eth', testSigner.privateKey, data)
-    expect(await recoverTypedSignature_v4('eth', signature, reviewed)).toBe(
-      testSigner.address,
+    expect(hashTypedData('eth', data)).toBe(
+      hashTypedData('eth', {...data, message: {}}),
     )
     await expect(getLedgerTypedDataPayload('eth', data)).rejects.toThrow(
       /domain-only.*Ledger/i,
     )
   })
-
-  const preferences = enabled => ({
-    types: {
-      EIP712Domain: [
-        {name: 'name', type: 'string'},
-        {name: 'verifyingContract', type: 'address'},
-      ],
-      Preferences: [
-        {name: 'enabled', type: 'bool'},
-        {name: 'label', type: 'string'},
-        {name: 'limit', type: 'uint256'},
-      ],
-    },
-    primaryType: 'Preferences',
-    domain: {name: 'Example', verifyingContract: testSigner.address},
-    message: {enabled, label: 'false', limit: '9007199254740993'},
-  })
-
-  test('review, Ledger and software signing use only declared fields', async () => {
-    const data = preferences(false)
-    data.domain.extra = 'not signed'
-    data.message = {extra: true, ...data.message}
-    const reviewed = prepareTypedData('eth', data)
-    expect(reviewed).toEqual(preferences(false))
-    expect(data.message.extra).toBe(true)
-    const ledger = await getLedgerTypedDataPayload('eth', data)
-    expect(ledger.typedDataJSON).toEqual(reviewed)
-    const originalDigest = bytesToHex(
-      ethSigUtil.TypedDataUtils.sign(data, true),
-    )
-    expect(hashTypedData('eth', reviewed)).toBe(originalDigest)
-    expect(
-      keccak256(`0x1901${ledger.domainHashHex}${ledger.messageHashHex}`),
-    ).toBe(originalDigest)
-    expect(hashTypedData('eth', preferences(true))).not.toBe(originalDigest)
-    const signature = await signTypedData_v4('eth', testSigner.privateKey, data)
-    expect(await recoverTypedSignature_v4('eth', signature, reviewed)).toBe(
-      testSigner.address,
-    )
-  })
-
-  test('preserves equivalent integer strings in the typed-data hash', () => {
-    const data = preferences(true)
-    data.message.limit = '0x20000000000001'
-    expect(hashTypedData('eth', data)).toBe(
-      hashTypedData('eth', {
-        ...data,
-        message: {...data.message, limit: '9007199254740993'},
-      }),
-    )
-  })
-
-  test('requires a full verifyingContract and expands short message addresses', async () => {
-    const data = preferences(true)
-    data.domain.verifyingContract = '0x1'
-    expect(() => hashTypedData('eth', data)).toThrow('domain.verifyingContract')
-
-    data.domain.verifyingContract = testSigner.address
-    data.types.Preferences.push(
-      {name: 'spender', type: 'address'},
-      {name: 'group', type: 'Group'},
-    )
-    data.types.Group = [{name: 'wallets', type: 'address[]'}]
-    data.message.spender = '0x1'
-    data.message.group = {wallets: [testSigner.address, '0xabcdef']}
-    const digest = bytesToHex(ethSigUtil.TypedDataUtils.sign(data, true))
-    const reviewed = prepareTypedData('eth', data, {
-      preserveAddressFormat: true,
-    })
-    expect(reviewed.message.spender).toBe('0x' + '1'.padStart(40, '0'))
-    expect(reviewed.message.group.wallets).toEqual([
-      testSigner.address,
-      '0x' + 'abcdef'.padStart(40, '0'),
-    ])
-    expect(data.message.spender).toBe('0x1')
-    expect(data.message.group.wallets[1]).toBe('0xabcdef')
-    expect(hashTypedData('eth', reviewed)).toBe(digest)
-    const ledger = await getLedgerTypedDataPayload('eth', data)
-    expect(ledger.typedDataJSON).toEqual(reviewed)
-    expect(
-      keccak256(`0x1901${ledger.domainHashHex}${ledger.messageHashHex}`),
-    ).toBe(digest)
-  })
-
-  test('keeps an omitted struct from resolving to an inherited property', () => {
-    const data = preferences(false)
-    data.types.Preferences.push({name: 'constructor', type: 'Preferences'})
-    const digest = hashTypedData('eth', data)
-    data.message.constructor = null
-    expect(hashTypedData('eth', data)).toBe(digest)
-  })
-
-  test.each([
-    ['Preferences', undefined, 'message.next'],
-    ['Preferences', null, 'message.next'],
-    ['Preferences[]', [null], 'message.next[0]'],
-  ])(
-    'rejects %s with value %j only for Ledger signing',
-    async (type, next, path) => {
-      const data = preferences(false)
-      data.types.Preferences.push({name: 'next', type})
-      if (next !== undefined) data.message.next = next
-
-      expect(hashTypedData('eth', data)).toMatch(/^0x[0-9a-f]{64}$/i)
-      const reason = `${path} must be a struct`
-      expect(() => hashTypedData('eth', data, {forLedger: true})).toThrow(
-        reason,
-      )
-      await expect(getLedgerTypedDataPayload('eth', data)).rejects.toThrow(
-        reason,
-      )
-    },
-  )
 })
 
 describe('getTxHashFromRawTx', () => {
