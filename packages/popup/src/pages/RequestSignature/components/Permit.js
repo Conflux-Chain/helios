@@ -79,7 +79,9 @@ const PermitTokenAmount = ({amount, amountBits, tokenAddress}) => {
             content={convertDataToValue(String(amount), token?.decimals)}
             placement="bottomLeft"
           >
-            <span className="truncate w-0 flex-1">{displayAmount}</span>
+            <span className="truncate w-0 flex-1 text-right">
+              {displayAmount}
+            </span>
           </Tooltip>
         )
       }}

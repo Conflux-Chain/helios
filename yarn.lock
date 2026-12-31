@@ -6118,9 +6118,11 @@ __metadata:
   resolution: "@fluent-wallet/cfx_sign-typed-data_v4@workspace:packages/rpcs/cfx_signTypedData_v4"
   dependencies:
     "@ethersproject/bytes": "npm:5.6.1"
+    "@fluent-wallet/base32-address": "workspace:packages/base32-address"
     "@fluent-wallet/ledger": "workspace:*"
     "@fluent-wallet/signature": "workspace:packages/signature"
     "@fluent-wallet/spec": "npm:1.0.24"
+    "@fluent-wallet/typed-data-spec": "workspace:packages/typed-data-spec"
     "@fluent-wallet/utils": "workspace:*"
     browser-passworder: "npm:2.0.3"
   languageName: unknown
@@ -6971,6 +6973,7 @@ __metadata:
     "@ethersproject/transactions": "npm:5.6.2"
     "@ethersproject/wallet": "npm:5.6.2"
     "@fluent-wallet/base32-address": "workspace:packages/base32-address"
+    "@fluent-wallet/typed-data-spec": "workspace:packages/typed-data-spec"
     "@fluent-wallet/utils": "workspace:packages/utils"
     "@noble/curves": "npm:1.9.7"
     cip-23: "npm:0.2.0"
@@ -7061,6 +7064,10 @@ __metadata:
 "@fluent-wallet/typed-data-spec@workspace:packages/typed-data-spec":
   version: 0.0.0-use.local
   resolution: "@fluent-wallet/typed-data-spec@workspace:packages/typed-data-spec"
+  dependencies:
+    "@fluent-wallet/base32-address": "workspace:packages/base32-address"
+    "@fluent-wallet/checks": "workspace:packages/checks"
+    "@fluent-wallet/utils": "workspace:packages/utils"
   languageName: unknown
   linkType: soft
 
@@ -18223,6 +18230,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "helios-background@workspace:packages/background"
   dependencies:
+    "@fluent-wallet/base32-address": "workspace:packages/base32-address"
     "@fluent-wallet/cfx_accounts": "workspace:packages/rpcs/cfx_accounts"
     "@fluent-wallet/cfx_call": "workspace:packages/rpcs/cfx_call"
     "@fluent-wallet/cfx_chain-id": "workspace:packages/rpcs/cfx_chainId"
@@ -18466,6 +18474,7 @@ __metadata:
     "@fluent-wallet/radio": "workspace:packages/ui/components/Radio"
     "@fluent-wallet/shorten-address": "workspace:packages/ui/shorten-address"
     "@fluent-wallet/tx-history-checker": "workspace:*"
+    "@fluent-wallet/typed-data-spec": "workspace:packages/typed-data-spec"
     "@fluent-wallet/use-rpc": "workspace:packages/ui/useRPC"
     "@fluent-wallet/utils": "workspace:packages/utils"
     bn.js: "npm:5.2.5"

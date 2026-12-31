@@ -6,6 +6,7 @@ import {
   toHexQuantity,
 } from '@fluent-wallet/utils'
 import {encode as encodeCfxAddress} from '@fluent-wallet/base32-address'
+import {prepareTypedData} from '@fluent-wallet/typed-data-spec'
 import {Mainnet, Hardfork, createCustomCommon} from '@ethereumjs/common'
 import {hashMessage as ethHashPersonalMessage} from '@ethersproject/hash'
 import {
@@ -64,71 +65,72 @@ export function recoverPersonalSignature(type, signature, message, netId) {
   return verifyEthPersonalSign(message, signature)
 }
 
-export function hashTypedData(type, typedData) {
+export function hashTypedData(type, typedData, options) {
+  const data = options?.forLedger
+    ? assertLedgerTypedDataSupported(type, typedData, options)
+    : prepareTypedData(type, typedData, options)
   if (type === 'cfx') {
-    return keccak256(cip23GetMessage(typedData, false, 'CIP23Domain'))
+    return keccak256(cip23GetMessage(data, false, 'CIP23Domain'))
   }
 
   return addHexPrefix(
-    ethSigUtil.TypedDataUtils.sign(typedData, true).toString('hex'),
+    ethSigUtil.TypedDataUtils.sign(data, true).toString('hex'),
   )
 }
 
 // v4
-export async function signTypedData_v4(type, privateKey, typedData) {
+export async function signTypedData_v4(type, privateKey, typedData, options) {
+  const digest = hashTypedData(type, typedData, options)
   if (type === 'cfx') {
-    const hashedMessage = keccak256(
-      cip23GetMessage(
-        typedData,
-        false,
-        type === 'cfx' ? 'CIP23Domain' : 'EIP712Domain',
-      ),
-    )
-    const signature = CfxMessage.sign(
-      toBuffer(addHexPrefix(privateKey)),
-      toBuffer(hashedMessage),
-    )
-    return signature
+    return CfxMessage.sign(addHexPrefix(privateKey), digest)
   }
 
-  const {TypedDataUtils} = (await import('eth-sig-util')).default
-  const digest = TypedDataUtils.sign(typedData, true)
   const signature = signDigest(addHexPrefix(privateKey), digest)
   return joinSignature(signature)
 }
 
+/**
+ * For CFX, netId sets the network prefix of the recovered address.
+ * Pass options.netId to validate Base32 addresses in the input typed data.
+ */
 export async function recoverTypedSignature_v4(
   type,
   signature,
   typedData,
   netId,
+  options,
 ) {
+  const digest = hashTypedData(type, typedData, options)
   if (type === 'cfx') {
-    const hashedMessage = keccak256(
-      cip23GetMessage(
-        typedData,
-        false,
-        type === 'cfx' ? 'CIP23Domain' : 'EIP712Domain',
-      ),
-    )
     return encodeCfxAddress(
       cfxSDKSign.publicKeyToAddress(
-        toBuffer(CfxMessage.recover(signature, hashedMessage)),
+        toBuffer(CfxMessage.recover(signature, digest)),
       ),
       netId,
     )
   }
 
-  const {TypedDataUtils} = (await import('eth-sig-util')).default
-  const digest = TypedDataUtils.sign(typedData, true)
   const pub = ethRecoverPublicKey(digest, signature)
   return ethComputeAddress(pub)
 }
 
-export async function getLedgerTypedDataPayload(type, typedData) {
+// Return the validated projection so preflight and device encoding use the same fields.
+export function assertLedgerTypedDataSupported(type, typedData, options) {
+  const data = prepareTypedData(type, typedData, {...options, forLedger: true})
+  // Ledger's typed data APIs require a message hash in addition to the domain.
+  if (type === 'eth' && data.primaryType === 'EIP712Domain') {
+    throw new Error(
+      'Domain-only EIP-712 signing is currently unsupported for Ledger accounts',
+    )
+  }
+  return data
+}
+
+export async function getLedgerTypedDataPayload(type, typedData, options) {
+  const data = assertLedgerTypedDataSupported(type, typedData, options)
   if (type === 'eth') {
-    const {TypedDataUtils} = (await import('eth-sig-util')).default
-    const sanitized = TypedDataUtils.sanitizeData(typedData)
+    const {TypedDataUtils} = ethSigUtil
+    const sanitized = TypedDataUtils.sanitizeData(data)
     const domainHash = TypedDataUtils.hashStruct(
       'EIP712Domain',
       sanitized.domain,
@@ -148,14 +150,10 @@ export async function getLedgerTypedDataPayload(type, typedData) {
     }
   }
 
-  const domainHash = getStructHash(typedData, 'CIP23Domain', typedData.domain)
-  const messageHash = getStructHash(
-    typedData,
-    typedData.primaryType,
-    typedData.message,
-  )
+  const domainHash = getStructHash(data, 'CIP23Domain', data.domain)
+  const messageHash = getStructHash(data, data.primaryType, data.message)
   return {
-    typedDataJSON: typedData,
+    typedDataJSON: data,
     domainHashHex: stripHexPrefix(domainHash.toString('hex')),
     messageHashHex: stripHexPrefix(messageHash.toString('hex')),
   }

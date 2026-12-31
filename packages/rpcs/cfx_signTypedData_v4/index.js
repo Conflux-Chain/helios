@@ -16,29 +16,31 @@ import {addHexPrefix, toUnsignedBN} from '@fluent-wallet/utils'
 
 const {map, dbid, or} = spec
 
-function assertTypedDataChainIdMatchesNetwork({
-  domain,
+function assertTypedDataChainIdMatchesNetwork(
+  type,
+  {types, domain},
   networkChainId,
-  InvalidParams,
-}) {
-  if (!domain || !Object.prototype.hasOwnProperty.call(domain, 'chainId')) {
+) {
+  const fields = type === 'cfx' ? types.CIP23Domain : types.EIP712Domain
+  const chainIdField = fields.find(field => field.name === 'chainId')
+  if (type === 'cfx' && !chainIdField) {
+    throw new Error('CIP23Domain must declare chainId')
+  }
+  if (!Object.prototype.hasOwnProperty.call(domain, 'chainId')) {
+    if (chainIdField) throw new Error('Missing field domain.chainId')
     return
   }
 
   let domainChainId
-
   try {
     domainChainId = toUnsignedBN(domain.chainId)
   } catch {
-    throw InvalidParams(
-      `Invalid typed data domain chainId "${String(domain.chainId)}"`,
-    )
+    throw new Error('domain.chainId must be an unsigned integer')
   }
-
   const activeChainId = toUnsignedBN(networkChainId)
 
   if (!domainChainId.eq(activeChainId)) {
-    throw InvalidParams(
+    throw new Error(
       `Provided chainId "${domainChainId.toString(
         10,
       )}" must match the active chainId "${activeChainId.toString(10)}"`,
@@ -53,7 +55,9 @@ function getLedgerHDPathFromAddressAndGroupData(groupData, hex) {
 function validateAndFormatTypedDataString({
   type,
   typedDataString,
-  spec,
+  networkChainId,
+  networkNetId,
+  vaultType,
   InvalidParams,
 }) {
   let typedData
@@ -75,16 +79,20 @@ function validateAndFormatTypedDataString({
   }
 
   try {
-    hashTypedData(type, typedData)
+    // Check the supplied chainId before prepareTypedData drops undeclared fields.
+    assertTypedDataChainIdMatchesNetwork(type, typedData, networkChainId)
+    hashTypedData(type, typedData, {
+      netId: networkNetId,
+      forLedger: vaultType === 'hw',
+    })
+    return typedData
   } catch (err) {
-    throw InvalidParams(`Error hashing typed data:\n${err.message}`)
+    throw InvalidParams(`Invalid typed data: ${err.message}`)
   }
-
-  return typedData
 }
 
-async function signTypedDataWithLedger(type, hdPath, typedData) {
-  const payload = await getLedgerTypedDataPayload(type, typedData)
+async function signTypedDataWithLedger(type, hdPath, typedData, netId) {
+  const payload = await getLedgerTypedDataPayload(type, typedData, {netId})
   const ledger = type === 'cfx' ? new LedgerConflux() : new LedgerEthereum()
   try {
     if (type === 'cfx') {
@@ -169,20 +177,17 @@ export const gen = {
           g: {hex: 1, _account: {eid: 1, _accountGroup: {vault: {type: 1}}}},
         })
 
-        const typedData = validateAndFormatTypedDataString({
+        const vaultType = addr.account.accountGroup.vault.type
+        validateAndFormatTypedDataString({
           type,
           typedDataString,
-          spec,
-          InvalidParams,
-        })
-
-        assertTypedDataChainIdMatchesNetwork({
-          domain: typedData.domain,
           networkChainId: app.currentNetwork.chainId,
+          networkNetId: app.currentNetwork.netId,
+          vaultType,
           InvalidParams,
         })
 
-        if (addr.account.accountGroup.vault.type === 'pub') throw UserRejected()
+        if (vaultType === 'pub') throw UserRejected()
 
         if (app.currentNetwork.type === 'cfx' && type === 'eth') {
           params[0] = addr.hex
@@ -195,23 +200,21 @@ export const gen = {
         const {authReqId} = params
 
         const authReq = getAuthReqById(authReqId)
-        if (!authReq) throw InvalidParams(`Invalid auth req id ${authReqId}`)
-
-        if (authReq.app.currentNetwork.type === 'cfx' && type === 'eth') {
-          params.data[0] = encode(
-            params.data[0].replace(/^0x./, '0x1'),
-            authReq.app.currentNetwork.netId,
-          )
+        if (authReq?.req?.method !== `${type}_signTypedData_v4`) {
+          throw InvalidParams(`Invalid auth req id ${authReqId}`)
         }
 
-        const {
-          data: [from, typedDataString],
-        } = params
+        const network = authReq.app.currentNetwork
+        const [address, typedDataString] = authReq.req.params
+        const from =
+          network.type === 'cfx' && type === 'eth'
+            ? encode(address.replace(/^0x./, '0x1'), network.netId)
+            : address
 
         if (
           !validateAddrInApp({
             appId: authReq.app.eid,
-            networkId: authReq.app.currentNetwork.eid,
+            networkId: network.eid,
             addr: from,
           })
         ) {
@@ -223,24 +226,32 @@ export const gen = {
           value: from,
           g: {pk: 1, hex: 1, _account: {eid: 1, _accountGroup: {vault: 1}}},
         })
+        const {vault} = addr.account.accountGroup
 
-        if (addr.account.accountGroup.vault.type === 'pub')
-          return wallet_userRejectedAuthRequest({authReqId})
+        if (
+          params.data[0].toLowerCase() !== address.toLowerCase() ||
+          params.data[1] !== typedDataString
+        ) {
+          throw InvalidParams(
+            'Signature request differs from the pending request',
+          )
+        }
 
         const typedData = validateAndFormatTypedDataString({
           type,
           typedDataString,
-          spec,
+          networkChainId: network.chainId,
+          networkNetId: network.netId,
+          vaultType: vault.type,
           InvalidParams,
         })
 
-        if (addr.account.accountGroup.vault.type === 'hw') {
+        if (vault.type === 'pub')
+          return wallet_userRejectedAuthRequest({authReqId})
+
+        if (vault.type === 'hw') {
           const decrypted = JSON.parse(
-            addr.account.accountGroup.vault.ddata ||
-              (await decrypt(
-                getPassword(),
-                addr.account.accountGroup.vault.data,
-              )),
+            vault.ddata || (await decrypt(getPassword(), vault.data)),
           )
 
           const hdPath = getLedgerHDPathFromAddressAndGroupData(
@@ -249,7 +260,12 @@ export const gen = {
           )
           if (!hdPath) throw InvalidParams(`Invalid address id ${from}`)
 
-          const res = await signTypedDataWithLedger(type, hdPath, typedData)
+          const res = await signTypedDataWithLedger(
+            type,
+            hdPath,
+            typedData,
+            network.netId,
+          )
           const signature = joinSignature({
             r: addHexPrefix(res.r),
             s: addHexPrefix(res.s),
@@ -269,7 +285,9 @@ export const gen = {
             accountId: addr.account.eid,
           }))
 
-        const sig = await signTypedData_v4(type, pk, typedData)
+        const sig = await signTypedData_v4(type, pk, typedData, {
+          netId: network.netId,
+        })
 
         return await wallet_userApprovedAuthRequest({authReqId, res: sig})
       }

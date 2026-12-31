@@ -1,6 +1,7 @@
 import {describe, expect, it} from 'vitest'
 import {
   detectPermit,
+  detectPermitForRequest,
   formatPermitAmount,
   getPermitDisplayData,
   getPermitFieldDisplay,
@@ -114,6 +115,17 @@ const createDaiPermitData = overrides => ({
     allowed: false,
   },
   ...overrides,
+})
+
+describe('detectPermitForRequest', () => {
+  it('uses the signing method when both domains exist', () => {
+    const typedData = createStandardPermitData()
+    typedData.types.CIP23Domain = [{name: 'chainId', type: 'uint256'}]
+    const descriptor = detectPermitForRequest('eth_signTypedData_v4', typedData)
+    expect(descriptor?.mode).toBe('normal-permit')
+    expect(detectPermitForRequest('cfx_signTypedData_v4', typedData)).toBeNull()
+    expect(detectPermitForRequest(undefined, typedData)).toBeNull()
+  })
 })
 
 describe('detectPermit', () => {
@@ -324,7 +336,7 @@ describe('detectPermit', () => {
       ).toBeNull()
     }
 
-    for (const verifyingContract of [undefined, null, '']) {
+    for (const verifyingContract of [undefined, null, '', '0xabcdef']) {
       expect(
         detectPermit({
           typedData: {
@@ -347,6 +359,12 @@ describe('detectPermit', () => {
       isBatch: false,
       isWitness: false,
     })
+  })
+
+  it.each(['spender', 'value'])('rejects a null Permit %s', field => {
+    const typedData = createStandardPermitData()
+    typedData.message[field] = null
+    expect(detectPermit({typedData})).toBeNull()
   })
 
   it.each([true, false])('detects a DAI Permit with allowed=%s', allowed => {
@@ -455,6 +473,14 @@ describe('getPermitDisplayData', () => {
       isBatch: false,
       spender: SPENDER_ADDRESS,
     })
+  })
+
+  it('rejects a non-boolean allowed value even with an existing descriptor', () => {
+    const typedData = createDaiPermitData()
+    const descriptor = detectPermit({typedData})
+    typedData.message.allowed = 'false'
+    expect(detectPermit({typedData})).toBeNull()
+    expect(getPermitDisplayData(typedData, descriptor)).toBeNull()
   })
 
   it.each(['uint96', 'uint128'])(

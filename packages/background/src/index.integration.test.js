@@ -2,6 +2,7 @@ import {expect, describe, test, vi, beforeEach} from 'vitest'
 import waitForExpect from 'wait-for-expect'
 import {decrypt} from 'browser-passworder'
 import {initBG} from './index.js'
+import {encode} from '@fluent-wallet/base32-address'
 import {
   DEFAULT_CURRENCY_DECIMALS,
   CFX_MAINNET_NAME,
@@ -1978,9 +1979,130 @@ describe('integration test', () => {
       })
     })
     describe('typedSign_v4', () => {
-      test.todo('cfx, add this when cfx typed sign finished')
-      test('eth', async () => {
-        // * typed sign data
+      const from = '0xcd2a3d9f938e13cd947ec05abc7fe734df8dd826'
+      const coreHex = from.replace(/^0x./, '0x1')
+      const eth = {
+        method: 'eth_signTypedData_v4',
+        networkName: ETH_MAINNET_NAME,
+        address: from,
+      }
+      const cfx = {
+        method: 'cfx_signTypedData_v4',
+        networkName: CFX_MAINNET_NAME,
+        address: encode(coreHex, CFX_LOCALNET_NETID),
+      }
+      const chainIdField = {name: 'chainId', type: 'uint256'}
+      const domainOnly = {
+        types: {EIP712Domain: [chainIdField]},
+        primaryType: 'EIP712Domain',
+        domain: {chainId: ETH_LOCALNET_CHAINID},
+        message: {},
+      }
+      const preferences = {
+        types: {
+          ...domainOnly.types,
+          Preferences: [{name: 'enabled', type: 'bool'}],
+        },
+        primaryType: 'Preferences',
+        domain: domainOnly.domain,
+        message: {enabled: false},
+      }
+      const contractField = {name: 'verifyingContract', type: 'address'}
+      const mail = {
+        types: {
+          CIP23Domain: [chainIdField, contractField],
+          Mail: [{name: 'contents', type: 'string'}],
+        },
+        primaryType: 'Mail',
+        domain: {chainId: CFX_LOCALNET_CHAINID},
+        message: {contents: 'Hello'},
+      }
+      const mailWithContract = netId => ({
+        ...mail,
+        domain: {
+          ...mail.domain,
+          verifyingContract: encode(
+            '0x8111111111111111111111111111111111111111',
+            netId,
+          ),
+        },
+      })
+
+      async function authorizeSigner(networkName) {
+        const {error} = await request({
+          method: 'wallet_requestPermissions',
+          params: {
+            siteId: db.getSite()[0].eid,
+            accounts: [db.getAccount()[0].eid],
+            permissions: [{wallet_accounts: {}}],
+          },
+          networkName,
+          _popup: true,
+        })
+        expect(error).toBeUndefined()
+      }
+
+      async function connectSigner(networkName = ETH_MAINNET_NAME) {
+        await request({
+          method: 'wallet_importPrivateKey',
+          params: {
+            privateKey:
+              '0xc85ef7d79691fe79573b1a7064c19c1a9819ebdbd1faaab1a8ec92344438aaf4',
+            password,
+          },
+        })
+        await authorizeSigner(networkName)
+      }
+
+      async function switchAppNetwork(networkId) {
+        const {error} = await request({
+          method: 'wallet_setAppCurrentNetwork',
+          params: {appId: db.getApp()[0].eid, networkId},
+          _popup: true,
+        })
+        expect(error).toBeUndefined()
+      }
+
+      const submit = ({method, networkName, address}, data) =>
+        request({
+          method,
+          params: [address, JSON.stringify(data)],
+          networkName,
+          _inpage: true,
+          _origin: TEST_ORIGIN,
+        })
+
+      const waitForSignature = () =>
+        waitForExpect(() => expect(db.getAuthReq()).toHaveLength(1))
+
+      function confirm(networkName, data) {
+        const [{eid, req}] = db.getAuthReq()
+        return request({
+          method: req.method,
+          params: {authReqId: eid, data: data ?? req.params},
+          networkName,
+          _popup: true,
+        })
+      }
+
+      async function approve(pending, networkName = ETH_MAINNET_NAME) {
+        await waitForSignature()
+        const approval = await confirm(networkName)
+        expect(approval.error).toBeUndefined()
+        const {result} = await pending
+        expect(result).toMatch(/^0x[0-9a-f]{130}$/i)
+        expect(db.getAuthReq()).toHaveLength(0)
+        return result
+      }
+
+      function expectInvalid({error}, reason) {
+        expect(error).toMatchObject({
+          code: -32602,
+          message: expect.stringContaining(reason),
+        })
+      }
+
+      test('signs EIP-712 mail with and without the cached private key', async () => {
         const typedSignData = {
           types: {
             EIP712Domain: [
@@ -2031,113 +2153,137 @@ describe('integration test', () => {
             contents: 'Hello, Bob!',
           },
         }
+        const expected =
+          '0xcd4542e0ce524bb912176a5de788baf7632a07b99cfa31eca929976724ec18615ffaab126c64706605cffc8ff9d7ca24499f48bdcaa98e5622a522fc24af72791c'
 
-        // * add account
-        await request({
-          method: 'wallet_importPrivateKey',
-          params: {
-            privateKey:
-              '0xc85ef7d79691fe79573b1a7064c19c1a9819ebdbd1faaab1a8ec92344438aaf4',
-            password,
-          },
-        })
+        await connectSigner()
+        expect(await approve(submit(eth, typedSignData))).toBe(expected)
 
-        await waitForExpect(() => expect(db.getAccount().length).toBe(1))
-
-        // * auth account
-        res = request({
-          method: 'eth_requestAccounts',
-          _inpage: true,
-          _origin: TEST_ORIGIN,
-          networkName: ETH_MAINNET_NAME,
-        })
-
-        await waitForExpect(() => expect(db.getAuthReq().length).toBe(1))
-
-        await request({
-          method: 'wallet_requestPermissions',
-          params: {
-            permissions: [{eth_accounts: {}}],
-            accounts: [db.getAccount()[0].eid],
-            authReqId: db.getAuthReq()[0].eid,
-          },
-          networkName: ETH_MAINNET_NAME,
-          _popup: true,
-        })
-
-        await res
-
-        // * sign
-        res = request({
-          method: 'eth_signTypedData_v4',
-          params: [
-            '0xcd2a3d9f938e13cd947ec05abc7fe734df8dd826',
-            JSON.stringify(typedSignData),
-          ],
-          networkName: ETH_MAINNET_NAME,
-          _inpage: true,
-          _origin: TEST_ORIGIN,
-        })
-
-        await waitForExpect(() => expect(db.getAuthReq().length).toBe(1))
-
-        await request({
-          method: 'eth_signTypedData_v4',
-          params: {
-            authReqId: db.getAuthReq()[0].eid,
-            data: [
-              '0xcd2a3d9f938e13cd947ec05abc7fe734df8dd826',
-              JSON.stringify(typedSignData),
-            ],
-          },
-          networkName: ETH_MAINNET_NAME,
-          _popup: true,
-        })
-
-        res = await res
-        expect(res.result).toBe(
-          '0xcd4542e0ce524bb912176a5de788baf7632a07b99cfa31eca929976724ec18615ffaab126c64706605cffc8ff9d7ca24499f48bdcaa98e5622a522fc24af72791c',
-        )
-
-        // * sign without cached pk
-        db.getAddress().map(a =>
-          db.retractAttr({eid: a.eid, attr: 'address/pk'}),
-        )
-        db.getVault().map(a =>
-          db.retractAttr({eid: a.eid, attr: 'vault/ddata'}),
-        )
-
-        res = request({
-          method: 'eth_signTypedData_v4',
-          params: [
-            '0xcd2a3d9f938e13cd947ec05abc7fe734df8dd826',
-            JSON.stringify(typedSignData),
-          ],
-          networkName: ETH_MAINNET_NAME,
-          _inpage: true,
-          _origin: TEST_ORIGIN,
-        })
-
-        await waitForExpect(() => expect(db.getAuthReq().length).toBe(1))
-
-        await request({
-          method: 'eth_signTypedData_v4',
-          params: {
-            authReqId: db.getAuthReq()[0].eid,
-            data: [
-              '0xcd2a3d9f938e13cd947ec05abc7fe734df8dd826',
-              JSON.stringify(typedSignData),
-            ],
-          },
-          networkName: ETH_MAINNET_NAME,
-          _popup: true,
-        })
-
-        res = await res
-        expect(res.result).toBe(
-          '0xcd4542e0ce524bb912176a5de788baf7632a07b99cfa31eca929976724ec18615ffaab126c64706605cffc8ff9d7ca24499f48bdcaa98e5622a522fc24af72791c',
-        )
+        for (const {eid} of db.getAddress()) {
+          db.retractAttr({eid, attr: 'address/pk'})
+        }
+        for (const {eid} of db.getVault()) {
+          db.retractAttr({eid, attr: 'vault/ddata'})
+        }
+        expect(await approve(submit(eth, typedSignData))).toBe(expected)
       })
+
+      test('rejects invalid fields and prevents changes during approval', async () => {
+        await connectSigner()
+        const invalid = {...preferences, message: {enabled: 'false'}}
+        expectInvalid(await submit(eth, invalid), 'message.enabled')
+        expect(db.getAuthReq()).toHaveLength(0)
+
+        const pending = submit(eth, preferences)
+        await waitForSignature()
+        const changed = {...preferences, message: {enabled: true}}
+        const response = await confirm(ETH_MAINNET_NAME, [
+          from,
+          JSON.stringify(changed),
+        ])
+        expectInvalid(response, 'differs from the pending request')
+        expect(db.getAuthReq()[0].req.params[1]).toBe(
+          JSON.stringify(preferences),
+        )
+        await approve(pending)
+      })
+
+      test('rechecks the active chain after a network switch and allows retry', async () => {
+        await connectSigner()
+        const pending = submit(eth, domainOnly)
+        await waitForSignature()
+        await switchAppNetwork(cfxNetId)
+        expectInvalid(
+          await confirm(CFX_MAINNET_NAME),
+          'must match the active chainId',
+        )
+        await switchAppNetwork(ethNetId)
+        await approve(pending)
+      })
+
+      test('checks an optional EIP-712 chainId on Core Space even when undeclared', async () => {
+        await connectSigner(CFX_MAINNET_NAME)
+        const rpc = {...eth, networkName: CFX_MAINNET_NAME, address: coreHex}
+        const data = {
+          ...preferences,
+          types: {
+            ...preferences.types,
+            EIP712Domain: [{name: 'name', type: 'string'}],
+          },
+          domain: {name: 'Example'},
+        }
+        const mismatch = {...data, domain: {...data.domain, chainId: 1}}
+        expectInvalid(
+          await submit(rpc, mismatch),
+          'must match the active chainId',
+        )
+        await approve(submit(rpc, data), CFX_MAINNET_NAME)
+      })
+
+      test('requires a signed chainId and checks CIP-23 addresses against the network', async () => {
+        await connectSigner(CFX_MAINNET_NAME)
+        const unsigned = {
+          ...mail,
+          types: {...mail.types, CIP23Domain: [contractField]},
+        }
+        expectInvalid(await submit(cfx, unsigned), 'must declare chainId')
+        expectInvalid(
+          await submit(cfx, {...mail, domain: {}}),
+          'domain.chainId',
+        )
+        expectInvalid(
+          await submit(cfx, mailWithContract(1)),
+          'domain.verifyingContract',
+        )
+        expect(db.getAuthReq()).toHaveLength(0)
+        await approve(submit(cfx, mail), CFX_MAINNET_NAME)
+      })
+
+      test.each([
+        ['eth', eth, preferences, domainOnly, 'unsupported for Ledger'],
+        [
+          'cfx',
+          cfx,
+          mailWithContract(CFX_LOCALNET_NETID),
+          mail,
+          'Ledger requires a value for domain.verifyingContract',
+        ],
+      ])(
+        'rejects unsupported %s Ledger data and allows cancelling an old request',
+        async (type, rpc, valid, invalid, reason) => {
+          const hex = type === 'cfx' ? coreHex : from
+          const path = type === 'cfx' ? DEFAULT_CFX_HDPATH : DEFAULT_ETH_HDPATH
+          await request({
+            method: 'wallet_importHardwareWalletAccountGroupOrAccount',
+            params: {
+              accountGroupNickname: 'Ledger',
+              accountGroupData: {[hex]: `${path}/0`},
+              address: [{address: rpc.address, nickname: 'Ledger'}],
+              device: 'LedgerNanoS',
+              type,
+              password,
+            },
+          })
+          await authorizeSigner(rpc.networkName)
+          expectInvalid(await submit(rpc, invalid), reason)
+          expect(db.getAuthReq()).toHaveLength(0)
+
+          // Simulate a request stored before Ledger validation was added.
+          const pending = submit(rpc, valid)
+          await waitForSignature()
+          const [{eid, req}] = db.getAuthReq()
+          const params = [rpc.address, JSON.stringify(invalid)]
+          db.t([{eid, authReq: {req: {...req, params}}}])
+          expectInvalid(await confirm(rpc.networkName), reason)
+          await request({
+            method: 'wallet_userRejectedAuthRequest',
+            params: {authReqId: eid},
+            _popup: true,
+          })
+          expect((await pending).error.code).toBe(4001)
+          expect(db.getAuthReq()).toHaveLength(0)
+        },
+      )
     })
     describe('wallet_setCurrentAccount', () => {
       test('without app', async () => {
