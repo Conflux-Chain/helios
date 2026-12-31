@@ -1,21 +1,39 @@
 import {useMemo} from 'react'
-import {PERSONAL_SIGN} from '../constants/rpcMethods'
+import {prepareTypedData} from '@fluent-wallet/typed-data-spec'
+import {
+  CFX_SIGN_TYPED_DATA_V4,
+  ETH_SIGN_TYPED_DATA_V4,
+} from '../constants/rpcMethods'
 import {useAddressByNetworkId, usePendingAuthReq} from './useApi'
 
-/**
- * Parse a typed-data JSON object for EIP-712 or CIP-23 without schema validation.
- * Return an empty object for invalid JSON or non-object input.
- */
-const parseTypedData = value => {
+const parseTypedData = (method, value, netId) => {
+  if (method !== ETH_SIGN_TYPED_DATA_V4 && method !== CFX_SIGN_TYPED_DATA_V4) {
+    return {}
+  }
+
   if (typeof value !== 'string') return {}
 
+  let parsed
   try {
-    const parsed = JSON.parse(value)
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-      ? parsed
-      : {}
+    parsed = JSON.parse(value)
   } catch {
     return {}
+  }
+
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return {}
+  }
+
+  try {
+    const type = method === CFX_SIGN_TYPED_DATA_V4 ? 'cfx' : 'eth'
+    return prepareTypedData(type, parsed, {
+      preserveAddressFormat: true,
+      netId,
+    })
+  } catch {
+    // Keep the original review data. The signing request is validated again
+    // by the background RPC before it is approved.
+    return parsed
   }
 }
 
@@ -27,13 +45,12 @@ export const useSignatureRequestData = () => {
   const [{req, app, site}] = pendingAuthReq?.length ? pendingAuthReq : [{}]
   const dappAccountId = app?.currentAccount?.eid
   const dappNetworkId = app?.currentNetwork?.eid
+  const dappNetId = app?.currentNetwork?.netId
 
-  const isPersonalSign = req?.method === PERSONAL_SIGN
   const {value: address} = useAddressByNetworkId(dappAccountId, dappNetworkId)
   const typedData = useMemo(
-    () =>
-      !isPersonalSign && req?.params?.[1] ? parseTypedData(req.params[1]) : {},
-    [isPersonalSign, req?.params],
+    () => parseTypedData(req?.method, req?.params?.[1], dappNetId),
+    [req?.method, req?.params, dappNetId],
   )
   return {req, app, site, address, typedData}
 }

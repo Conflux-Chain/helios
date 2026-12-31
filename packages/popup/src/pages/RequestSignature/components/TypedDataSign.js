@@ -15,11 +15,32 @@ import PhishingUrl from '../../../components/PhishingGuard/PhishingUrl'
 const METADATA_LABEL_CLASS_NAME = 'w-[112px] shrink-0 text-xs font-normal'
 const METADATA_VALUE_CLASS_NAME = 'text-sm font-medium text-gray-80'
 
+// Older pending requests can contain non-string domain values.
+const formatDomainText = value => {
+  if (typeof value === 'string' && value !== '') return value
+  return JSON.stringify(value)
+}
+
+const formatVerifyingContract = address => {
+  if (address == null || address === '') return
+  if (typeof address !== 'string') return JSON.stringify(address)
+
+  try {
+    return shortenAddress(address)
+  } catch {
+    return address
+  }
+}
+
 const getSignedDomainValues = (typedData, domainTypeName) => {
   const domain = typedData?.domain ?? {}
   const domainFields = typedData?.types?.[domainTypeName] ?? []
 
-  return Object.fromEntries(domainFields.map(({name}) => [name, domain[name]]))
+  return Object.fromEntries(
+    domainFields
+      .filter(({name}) => Object.prototype.hasOwnProperty.call(domain, name))
+      .map(({name}) => [name, domain[name]]),
+  )
 }
 
 export const TypedDataSign = ({
@@ -30,10 +51,14 @@ export const TypedDataSign = ({
   phishing,
 }) => {
   const {t} = useTranslation()
+  const domainOnly =
+    domainTypeName === 'EIP712Domain' &&
+    typedData.primaryType === domainTypeName
   const signedDomain = getSignedDomainValues(typedData, domainTypeName)
   const {chainId, verifyingContract} = signedDomain
+  const contractText = formatVerifyingContract(verifyingContract)
 
-  const metadataRows = [
+  const requestRows = [
     {
       key: 'network',
       label: t('siweKeyNetwork'),
@@ -59,6 +84,8 @@ export const TypedDataSign = ({
       ) : undefined,
       className: 'break-all',
     },
+  ]
+  const domainRows = [
     {
       key: 'verifyingContract',
       label: (
@@ -69,32 +96,33 @@ export const TypedDataSign = ({
           </Tooltip>
         </span>
       ),
-      value: verifyingContract,
-      customValueComponent: verifyingContract ? (
+      customValueComponent: contractText ? (
         <div className="flex min-w-0 items-center">
           <span className={`min-w-0 break-all ${METADATA_VALUE_CLASS_NAME}`}>
-            {shortenAddress(verifyingContract)}
+            {contractText}
           </span>
-          <CopyButton
-            text={verifyingContract}
-            className="h-3.5 w-3.5 text-gray-60 hover:text-primary"
-            containerClassName="relative shrink-0"
-            wrapperClassName="ml-1 !h-5 !w-5 shadow-none !bg-transparent hover:!bg-primary-10"
-            toastClassName="-top-8 -right-2"
-          />
+          {typeof verifyingContract === 'string' && (
+            <CopyButton
+              text={verifyingContract}
+              className="h-3.5 w-3.5 text-gray-60 hover:text-primary"
+              containerClassName="relative shrink-0"
+              wrapperClassName="ml-1 !h-5 !w-5 shadow-none !bg-transparent hover:!bg-primary-10"
+              toastClassName="-top-8 -right-2"
+            />
+          )}
         </div>
       ) : undefined,
     },
     {
       key: 'name',
       label: t('name'),
-      value: signedDomain.name,
+      value: formatDomainText(signedDomain.name),
       className: 'break-words',
     },
     {
       key: 'version',
       label: t('siweKeyVersion'),
-      value: signedDomain.version,
+      value: formatDomainText(signedDomain.version),
       className: 'break-words',
     },
     {
@@ -105,6 +133,7 @@ export const TypedDataSign = ({
       className: 'break-words',
     },
   ]
+  const metadataRows = domainOnly ? requestRows : requestRows.concat(domainRows)
 
   return (
     <>
@@ -143,7 +172,7 @@ export const TypedDataSign = ({
       <CompWithLabel
         label={
           <p id="labelDes" className="font-medium">
-            {t('message')}
+            {domainOnly ? domainTypeName : t('message')}
           </p>
         }
       >
@@ -151,7 +180,9 @@ export const TypedDataSign = ({
           id="plaintext"
           className="max-h-[140px] overflow-auto break-words rounded bg-gray-4 pb-4 pl-1 pr-3 pt-3"
         >
-          <PlaintextMessage message={typedData?.message ?? {}} />
+          <PlaintextMessage
+            message={domainOnly ? signedDomain : typedData?.message ?? {}}
+          />
         </div>
       </CompWithLabel>
     </>

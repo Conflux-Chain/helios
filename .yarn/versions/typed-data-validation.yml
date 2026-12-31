@@ -1,0 +1,18 @@
+releases:
+  "@fluent-wallet/cfx_sign-typed-data_v4": patch
+  "@fluent-wallet/eth_sign-typed-data_v4": patch
+  "@fluent-wallet/signature": patch
+  "@fluent-wallet/typed-data-spec": patch
+  browser-extension: patch
+  helios-background: patch
+  helios-popup: patch
+
+declined:
+  - "@fluent-wallet/cfx_sign-transaction"
+  - "@fluent-wallet/cfx_sign-tx-with-ledger-nano-s"
+  - "@fluent-wallet/eth_sign-transaction"
+  - "@fluent-wallet/personal_sign"
+  - "@fluent-wallet/wallet_send-transaction"
+  - "@fluent-wallet/wallet_send-user-operation"
+  - "@fluent-wallet/wallet_submit-call-bundle"
+  - helios

@@ -1,5 +1,7 @@
 import BN from 'bn.js'
 import {formatBalance} from '@fluent-wallet/data-format'
+import {isHexString} from '@fluent-wallet/utils'
+import {ETH_SIGN_TYPED_DATA_V4} from '../constants/rpcMethods.js'
 
 // Match both fixed-size and dynamic EIP-712 array type names.
 export const EndsWithArrayReg = /\[(?:\d+)?\]$/
@@ -44,17 +46,13 @@ const DAI_PERMIT_FIELDS = [
   ['allowed', 'bool'],
 ]
 
-/**
- * Check that all required message fields are own properties with defined values.
- */
+const hasDefinedKey = (value, key) =>
+  Object.prototype.hasOwnProperty.call(value, key) && value[key] !== undefined
+
 const hasKeys = (value, keys) =>
   value &&
   typeof value === 'object' &&
-  keys.every(
-    key =>
-      Object.prototype.hasOwnProperty.call(value, key) &&
-      value[key] !== undefined,
-  )
+  keys.every(key => hasDefinedKey(value, key) && value[key] !== null)
 
 // Required permission objects must be usable by the specialized summary.
 const hasPermissionData = (value, isBatch, fields) => {
@@ -65,8 +63,7 @@ const hasPermissionData = (value, isBatch, fields) => {
     hasKeys(
       item,
       fields.map(([name]) => name),
-    ) &&
-    fields.every(([name]) => item[name] !== null)
+    )
   return isBatch
     ? Array.isArray(value) && value.every(isPermission)
     : isPermission(value)
@@ -148,7 +145,8 @@ const detectPermit2 = ({types, primaryType, message}) => {
       ['amount', 'uint256'],
     ]) &&
     hasRequiredMessageFields(types, primaryType, message, fields) &&
-    (!isWitness || hasKeys(message, ['witness'])) &&
+    // A signed witness struct can explicitly be null.
+    (!isWitness || hasDefinedKey(message, 'witness')) &&
     hasPermissionData(message.permitted, isBatch, [
       ['token', 'address'],
       ['amount', 'uint256'],
@@ -177,8 +175,7 @@ export const detectPermit = (options = {}) => {
   // Only attribute a permit to a contract that is included in the signed domain.
   if (
     !hasFields(types, 'EIP712Domain', DOMAIN_FIELDS) ||
-    typeof domain?.verifyingContract !== 'string' ||
-    !domain.verifyingContract
+    !isHexString(domain?.verifyingContract, 20)
   ) {
     return null
   }
@@ -193,7 +190,10 @@ export const detectPermit = (options = {}) => {
     ['normal-permit', PERMIT_FIELDS],
     ['dai-permit', DAI_PERMIT_FIELDS],
   ]) {
-    if (hasRequiredMessageFields(types, primaryType, message, fields)) {
+    if (
+      hasRequiredMessageFields(types, primaryType, message, fields) &&
+      (mode !== 'dai-permit' || typeof message.allowed === 'boolean')
+    ) {
       return {
         type: 'permit',
         mode,
@@ -206,6 +206,10 @@ export const detectPermit = (options = {}) => {
   }
   return null
 }
+
+// A CIP-23 request can include an unused EIP712Domain declaration.
+export const detectPermitForRequest = (method, typedData) =>
+  method === ETH_SIGN_TYPED_DATA_V4 ? detectPermit({typedData}) : null
 
 /**
  * Parse a decimal or hexadecimal amount without throwing on invalid input.
@@ -261,6 +265,7 @@ export const getPermitDisplayData = (typedData, permitDescriptor) => {
 
   const {message, domain} = typedData
   const {amountBits, permissionField, isBatch, mode} = permitDescriptor
+  if (mode === 'dai-permit' && typeof message.allowed !== 'boolean') return null
   let permissions
 
   if (permissionField) {

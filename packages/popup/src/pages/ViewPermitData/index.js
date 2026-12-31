@@ -8,7 +8,7 @@ import {REQUEST_SIGNATURE} from '../../constants/route'
 import dayjs from 'dayjs'
 import PermitTokenInfo from '../../components/PermitTokenInfo'
 import {
-  detectPermit,
+  detectPermitForRequest,
   EndsWithArrayReg,
   getPermitFieldDisplay,
 } from '../../utils/permit'
@@ -147,9 +147,12 @@ function ViewPermitData() {
   const history = useHistory()
   const {t} = useTranslation()
 
-  const {typedData} = useSignatureRequestData()
+  const {req, typedData} = useSignatureRequestData()
 
-  const permitDescriptor = useMemo(() => detectPermit({typedData}), [typedData])
+  const permitDescriptor = useMemo(
+    () => detectPermitForRequest(req?.method, typedData),
+    [req?.method, typedData],
+  )
 
   useEffect(() => {
     if (!permitDescriptor) {

@@ -2,5 +2,10 @@
   "name": "@fluent-wallet/typed-data-spec",
   "type": "module",
   "main": "index.js",
-  "version": "0.0.3"
+  "version": "0.0.3",
+  "dependencies": {
+    "@fluent-wallet/base32-address": "workspace:packages/base32-address",
+    "@fluent-wallet/checks": "workspace:packages/checks",
+    "@fluent-wallet/utils": "workspace:packages/utils"
+  }
 }

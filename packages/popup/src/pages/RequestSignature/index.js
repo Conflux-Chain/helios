@@ -22,7 +22,7 @@ import Button from '@fluent-wallet/component-button'
 import SIWERiskModal from './components/SIWERiskModal'
 import {Permit} from './components/Permit'
 import {useSignatureRequestData} from '../../hooks/useSignatureRequestData'
-import {detectPermit} from '../../utils/permit'
+import {detectPermitForRequest} from '../../utils/permit'
 
 const {PERSONAL_SIGN, CFX_SIGN_TYPED_DATA_V4} = RPC_METHODS
 
@@ -39,7 +39,10 @@ function RequestSignature() {
   const {t} = useTranslation()
   const {req, app, site, address, typedData} = useSignatureRequestData()
 
-  const permitDescriptor = useMemo(() => detectPermit({typedData}), [typedData])
+  const permitDescriptor = useMemo(
+    () => detectPermitForRequest(req?.method, typedData),
+    [req?.method, typedData],
+  )
 
   const isPersonalSign = req?.method === PERSONAL_SIGN
   const dappNetworkId = app?.currentNetwork?.eid

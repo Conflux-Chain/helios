@@ -1,6 +1,8 @@
 import {describe, expect, it} from 'vitest'
+import {toUnsignedBN} from '@fluent-wallet/utils'
 import {
   detectPermit,
+  detectPermitForRequest,
   formatPermitAmount,
   getPermitDisplayData,
   getPermitFieldDisplay,
@@ -114,6 +116,20 @@ const createDaiPermitData = overrides => ({
     allowed: false,
   },
   ...overrides,
+})
+
+describe('detectPermitForRequest', () => {
+  it('uses the signing method when both domains exist', () => {
+    const typedData = createStandardPermitData()
+    typedData.types.CIP23Domain = [
+      {name: 'chainId', type: 'uint256'},
+      {name: 'verifyingContract', type: 'string'},
+    ]
+    const descriptor = detectPermitForRequest('eth_signTypedData_v4', typedData)
+    expect(descriptor?.mode).toBe('normal-permit')
+    expect(detectPermitForRequest('cfx_signTypedData_v4', typedData)).toBeNull()
+    expect(detectPermitForRequest(undefined, typedData)).toBeNull()
+  })
 })
 
 describe('detectPermit', () => {
@@ -324,7 +340,13 @@ describe('detectPermit', () => {
       ).toBeNull()
     }
 
-    for (const verifyingContract of [undefined, null, '']) {
+    for (const verifyingContract of [
+      undefined,
+      null,
+      '',
+      '0xabcdef',
+      'not-an-address',
+    ]) {
       expect(
         detectPermit({
           typedData: {
@@ -347,6 +369,18 @@ describe('detectPermit', () => {
       isBatch: false,
       isWitness: false,
     })
+  })
+
+  it.each(['spender', 'value'])('rejects a null Permit %s', field => {
+    const typedData = createStandardPermitData()
+    typedData.message[field] = null
+    expect(detectPermit({typedData})).toBeNull()
+  })
+
+  it('recognizes a Permit with a zero amount', () => {
+    const typedData = createStandardPermitData()
+    typedData.message.value = 0
+    expect(detectPermit({typedData})?.mode).toBe('normal-permit')
   })
 
   it.each([true, false])('detects a DAI Permit with allowed=%s', allowed => {
@@ -441,21 +475,43 @@ describe('getPermitDisplayData', () => {
     })
   })
 
-  it.each([true, false])('maps DAI allowed=%s to its allowance', allowed => {
-    const typedData = createDaiPermitData()
-    typedData.message.allowed = allowed
-    expect(getPermitDisplayData(typedData, detectPermit({typedData}))).toEqual({
-      permissions: [
-        {
-          amount: allowed ? ((1n << 256n) - 1n).toString() : '0',
-          token: VERIFYING_CONTRACT,
-        },
-      ],
-      amountBits: 256,
-      isBatch: false,
-      spender: SPENDER_ADDRESS,
-    })
-  })
+  it.each([
+    ['Dai Stablecoin', VERIFYING_CONTRACT, true],
+    ['Example token', TOKEN_ADDRESS, false],
+  ])(
+    'maps %s for %s with allowed=%s without a contract allowlist',
+    (name, token, allowed) => {
+      const typedData = createDaiPermitData()
+      typedData.domain.name = name
+      typedData.domain.verifyingContract = token
+      typedData.message.allowed = allowed
+      const descriptor = detectPermit({typedData})
+      expect(descriptor.mode).toBe('dai-permit')
+      const display = getPermitDisplayData(typedData, descriptor)
+      expect(display).toEqual({
+        permissions: [
+          {
+            amount: allowed ? toUnsignedBN(UINT256_MAX).toString(10) : '0',
+            token,
+          },
+        ],
+        amountBits: 256,
+        isBatch: false,
+        spender: SPENDER_ADDRESS,
+      })
+    },
+  )
+
+  it.each(['false', 'true', 0, 1, null])(
+    'rejects a non-boolean allowed value %p even with an old descriptor',
+    allowed => {
+      const typedData = createDaiPermitData()
+      const descriptor = detectPermit({typedData})
+      typedData.message.allowed = allowed
+      expect(detectPermit({typedData})).toBeNull()
+      expect(getPermitDisplayData(typedData, descriptor)).toBeNull()
+    },
+  )
 
   it.each(['uint96', 'uint128'])(
     'rejects nonstandard Permit value type %s',

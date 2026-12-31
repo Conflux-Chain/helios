@@ -1,5 +1,8 @@
+import {getDomainType} from './prepare-typed-data.js'
+export {prepareTypedData} from './prepare-typed-data.js'
+
 export default function (type, spec) {
-  if (type !== 'cfx' && type !== 'eth') throw new Error('Invalid type ${type}')
+  const domainType = getDomainType(type)
   const {map, mapOf, and, stringp, plus, mapp} = spec
   if (!map) throw new Error('Invalid spec instance')
 
@@ -12,7 +15,7 @@ export default function (type, spec) {
   const typePropsSpec = [plus, typeValueSpec]
   const typesSpec = [
     and,
-    [map, [type === 'eth' ? 'EIP712Domain' : 'CIP23Domain', typePropsSpec]],
+    [map, [domainType, typePropsSpec]],
     [mapOf, stringp, typePropsSpec],
   ]
 
